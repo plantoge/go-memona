@@ -19,14 +19,19 @@ func TestDashboardBuiltAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin, err := fs.ReadFile(webui.Files, "admin.html")
+	workspace, err := fs.ReadFile(webui.Files, "workspace.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(index, []byte("/assets/")) || !bytes.Contains(admin, []byte("/assets/")) || bytes.Equal(index, admin) {
-		t.Fatal("user and admin pages must reference distinct built assets")
+	if !bytes.Contains(index, []byte(`data-dashboard="admin"`)) || !bytes.Contains(workspace, []byte(`data-dashboard="user"`)) {
+		t.Fatal("the root and workspace must use their intended dashboards")
 	}
-	files := []string{"/", "/index.html", "/admin", "/admin/", "/admin.html"}
+	for _, page := range [][]byte{index, workspace} {
+		if !bytes.Contains(page, []byte("/assets/")) || !bytes.Contains(page, []byte(`data-ui="soft-neon"`)) {
+			t.Fatal("both dashboards must reference built assets and use Soft Neon")
+		}
+	}
+	files := []string{"/", "/index.html", workspacePath, workspacePath + "/"}
 	assetCount := 0
 	err = fs.WalkDir(webui.Files, "assets", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -50,8 +55,8 @@ func TestDashboardBuiltAssets(t *testing.T) {
 			name := strings.TrimPrefix(urlPath, "/")
 			if name == "" {
 				name = "index.html"
-			} else if name == "admin" || name == "admin/" {
-				name = "admin.html"
+			} else if strings.TrimSuffix(urlPath, "/") == workspacePath {
+				name = "workspace.html"
 			}
 			want, err := fs.ReadFile(webui.Files, name)
 			if err != nil {
@@ -104,7 +109,7 @@ func TestDashboardRejectsPrivateAndMissingPaths(t *testing.T) {
 		"/.env", "/config.json", "/data/notes/private.md", "/internal/webui/embed.go",
 		"/dist/index.html", "/app.js", "/style.css", "/notes", "/assets",
 		"/assets/", "/assets/missing.js", "/assets/config.json", "/index.html/extra",
-		"/user", "/user/", "/user.html", "/admin.html/extra",
+		"/user", "/user/", "/user.html", "/admin", "/admin/", "/admin.html", "/admin.html/extra", "/workspace.html", "/workspace/extra",
 	} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			t.Run(method+urlPath, func(t *testing.T) {

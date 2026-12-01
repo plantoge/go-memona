@@ -1,4 +1,4 @@
-// Package webui contains the self-contained administration dashboard.
+// Package webui contains the self-contained Memona dashboards.
 package webui
 
 import (

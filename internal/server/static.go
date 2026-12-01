@@ -12,18 +12,22 @@ import (
 	"memona/internal/webui"
 )
 
-// dashboardAsset serves the user home, explicit admin entry point, and bundled assets.
+const workspacePath = "/workspace"
+
+// dashboardAsset serves the main dashboard, the team workspace, and bundled assets.
 // It deliberately has no SPA fallback or access to the on-disk filesystem.
 func dashboardAsset(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/")
-	if name == "" {
+	switch r.URL.Path {
+	case "/", "/index.html":
 		name = "index.html"
-	} else if name == "admin" || name == "admin/" {
-		name = "admin.html"
-	}
-	if !fs.ValidPath(name) || (name != "index.html" && name != "admin.html" && !strings.HasPrefix(name, "assets/")) {
-		assetNotFound(w, r)
-		return
+	case workspacePath, workspacePath + "/":
+		name = "workspace.html"
+	default:
+		if !fs.ValidPath(name) || !strings.HasPrefix(name, "assets/") {
+			assetNotFound(w, r)
+			return
+		}
 	}
 	content, err := fs.ReadFile(webui.Files, name)
 	if err != nil {

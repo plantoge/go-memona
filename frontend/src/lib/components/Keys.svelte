@@ -5,6 +5,7 @@
   import { keyInput } from '../key-input';
   import { errorMessage } from '../api';
   import IntegrationGuide from './IntegrationGuide.svelte';
+  import DatePicker from './DatePicker.svelte';
   import { rotationReady } from '../integration-guide';
 
   let { keys, keyUsage = {}, loading, saving, token, endpoint, error: serverError = '', latestKeyID = '', projectOptions = [], oncreate, onrevoke, ondismiss, onstatus }: {
@@ -146,7 +147,7 @@
   {#if rotationOld && replacementID}
     <section class="panel" aria-labelledby="rotation-heading"><h2 id="rotation-heading">Rotasi key: {rotationOld.name}</h2>
       <p>Key pengganti sudah dibuat (ID <code>{replacementID}</code>). Key lama tetap berlaku. Perbarui setiap klien yang memakai key lama lalu uji discovery, baca/tulis sesuai izin, dan penolakan scope lain.</p>
-      <label class="check-label"><input type="checkbox" bind:checked={tested}> Saya sudah menguji key pengganti pada semua klien yang akan dipindahkan.</label>
+      <label class="pilihan"><input type="checkbox" class="cek" bind:checked={tested}> <span>Saya sudah menguji key pengganti pada semua klien yang akan dipindahkan.</span></label>
       <p class="hint">Ini konfirmasi operator, bukan deteksi otomatis. Rencana rotasi hanya tersimpan selama halaman ini terbuka.</p>
       <div class="actions"><button type="button" class="danger" disabled={busy || token !== '' || !rotationReady(rotationOld.id, replacementID, tested, rotationOld.revoked || !!keys.find(k => k.id === rotationOld?.id)?.revoked) || !keys.some(k => k.id === replacementID && keyStatus(k) === 'Aktif')} onclick={() => open('revoke', rotationOld)}>Tinjau pencabutan key lama</button><button type="button" class="secondary" disabled={busy} onclick={() => { rotationOld = null; replacementID = ''; tested = false; }}>Tutup panduan tanpa mencabut</button></div>
     </section>
@@ -188,8 +189,8 @@
           <label for="key-name">Nama kunci</label><input id="key-name" bind:this={nameField!} bind:value={name} required maxlength="100" placeholder="Contoh: Asisten proyek" autocomplete="off">
           <label for="key-projects">Proyek yang diizinkan</label><input id="key-projects" bind:value={projects} required placeholder="proyek-a, proyek-b" aria-describedby="projects-hint" autocomplete="off"><p id="projects-hint" class="hint">Slug huruf kecil, angka, dan tanda hubung; pisahkan dengan koma. Gunakan * untuk semua proyek, termasuk proyek baru.</p>
           {#if projectOptions.length}<label for="key-project-choice">Tambahkan dari daftar proyek</label><select id="key-project-choice" value="" onchange={event => { const slug = event.currentTarget.value; if (slug && projects.trim() !== '*') projects = [...new Set([...projects.split(',').map(p => p.trim()).filter(Boolean), slug])].join(', '); event.currentTarget.value = ''; }}><option value="">Pilih proyek…</option>{#each projectOptions as slug}<option value={slug}>{slug}</option>{/each}</select>{/if}
-          <fieldset><legend>Izin akses</legend><label class="check-label"><input type="checkbox" bind:group={permissions} value="read"> Baca (read)</label><label class="check-label"><input type="checkbox" bind:group={permissions} value="write"> Tulis (write)</label><label class="check-label"><input type="checkbox" bind:group={permissions} value="archive"> Arsipkan (tanpa hapus permanen)</label></fieldset>
-          <label for="key-expiry">Tanggal kedaluwarsa (opsional)</label><input id="key-expiry" type="date" bind:value={expiry} aria-describedby="expiry-hint"><p id="expiry-hint" class="hint">Berlaku sampai akhir tanggal ini, sesuai zona waktu perangkat.</p>
+          <fieldset><legend>Izin akses</legend><label class="pilihan"><input type="checkbox" class="cek" bind:group={permissions} value="read"> <span>Baca (read)</span></label><label class="pilihan"><input type="checkbox" class="cek" bind:group={permissions} value="write"> <span>Tulis (write)</span></label><label class="pilihan"><input type="checkbox" class="cek" bind:group={permissions} value="archive"> <span>Arsipkan (tanpa hapus permanen)</span></label></fieldset>
+          <DatePicker id="key-expiry" label="Tanggal kedaluwarsa (opsional)" bind:value={expiry} describedby="expiry-hint" /><p id="expiry-hint" class="hint">Berlaku sampai akhir tanggal ini, sesuai zona waktu perangkat.</p>
         </fieldset>
         <div class="modal-actions"><button type="button" class="secondary" disabled={busy} onclick={requestClose}>Batal</button><button type="submit" class="primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Buat kunci'}</button></div>
       </form>

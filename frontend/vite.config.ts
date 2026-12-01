@@ -3,6 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
+  appType: 'mpa',
   plugins: [
     svelte(),
     {
@@ -10,9 +11,9 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
           const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
-          if (pathname === '/admin' || pathname === '/admin/') {
-            req.url = '/admin.html';
-          } else if (pathname === '/user' || pathname === '/user/' || pathname === '/user.html') {
+          if (pathname === '/workspace' || pathname === '/workspace/') {
+            req.url = '/workspace.html';
+          } else if (/^\/(?:admin|user)(?:[/.]|$)/.test(pathname) || pathname === '/workspace.html') {
             res.statusCode = 404;
             res.end('404 page not found\n');
             return;
@@ -30,7 +31,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
-        admin: fileURLToPath(new URL('./admin.html', import.meta.url)),
+        workspace: fileURLToPath(new URL('./workspace.html', import.meta.url)),
       },
     },
   },

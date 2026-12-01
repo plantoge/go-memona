@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { View } from '../types';
 
-  let { name }: { name: View | 'panel' | 'chevron' | 'logout' | 'sun' | 'moon' | 'system' | 'plus' | 'copy' | 'close' | 'refresh' | 'server' | 'key' | 'edit' | 'trash' | 'zoom-in' | 'zoom-out' | 'search' | 'filter' | 'pause' | 'play' | 'fit' | 'expand' | 'mark' | 'arrow' | 'back' | 'history' | 'more' | 'verified' } = $props();
+  let { name }: { name: View | 'panel' | 'chevron' | 'logout' | 'sun' | 'moon' | 'system' | 'plus' | 'copy' | 'close' | 'refresh' | 'server' | 'key' | 'edit' | 'trash' | 'zoom-in' | 'zoom-out' | 'search' | 'filter' | 'pause' | 'play' | 'fit' | 'expand' | 'mark' | 'arrow' | 'back' | 'history' | 'more' | 'verified' | 'calendar' | 'chevron-right' } = $props();
 </script>
 
 <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -37,6 +37,10 @@
     <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16M5.5 8h1M5.5 12h1" />
   {:else if name === 'chevron'}
     <path d="m14 7-5 5 5 5" />
+  {:else if name === 'chevron-right'}
+    <path d="m10 7 5 5-5 5" />
+  {:else if name === 'calendar'}
+    <rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" />
   {:else if name === 'mark'}
     <path d="M4.7 16.8C4.7 12 7.3 7 11 5.6c1.7 4 .5 8.9-3 11.8M10.2 17.2C12 11.7 15 8.7 19.4 8.4c.4 5-3.3 9-7.9 9.5M5 19h12" />
   {:else if name === 'system'}

@@ -49,6 +49,50 @@ func TestGoogleTokenChecks(t *testing.T) {
 	if _, err = g.verifyIDToken(context.Background(), sign(base), "nonce"); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("successful callback hands off to the workspace without a cross-site redirect", func(t *testing.T) {
+		f := setup(t)
+		state := strings.Repeat("a", 43)
+		f.app.google = &googleOIDC{
+			clientID: g.clientID, redirectURI: "http://localhost/auth/google/callback",
+			attempts: map[string]googleAttempt{state: {verifier: "synthetic", nonce: base.Nonce, expires: time.Now().Add(time.Minute)}},
+			client: &http.Client{Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+				body := string(keys)
+				switch r.URL.String() {
+				case googleTokenURL:
+					payload, _ := json.Marshal(map[string]string{"id_token": sign(base)})
+					body = string(payload)
+				case googleKeysURL:
+				default:
+					t.Fatalf("unexpected provider request %s", r.URL)
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: ioNopCloser{strings.NewReader(body)}, Header: make(http.Header)}, nil
+			})},
+		}
+		r := httptest.NewRequest(http.MethodGet, "http://localhost/auth/google/callback?state="+state+"&code=synthetic", nil)
+		r.Header.Set("Sec-Fetch-Site", "cross-site")
+		r.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: state})
+		w := httptest.NewRecorder()
+		f.app.ServeHTTP(w, r)
+		if w.Code != http.StatusOK || w.Header().Get("Location") != "" || !strings.Contains(w.Body.String(), `content="0;url=`+workspacePath+`"`) ||
+			w.Header().Get("Referrer-Policy") != "no-referrer" {
+			t.Fatalf("callback did not return the local workspace handoff: HTTP %d", w.Code)
+		}
+		var session *http.Cookie
+		for _, c := range w.Result().Cookies() {
+			if c.Name == userCookie {
+				session = c
+			}
+		}
+		if session == nil || !session.HttpOnly || session.Path != "/" {
+			t.Fatal("expected the existing workspace session cookie")
+		}
+		if got := request(f.app, http.MethodGet, "/api/user/session", "", session, ""); got.Code != http.StatusOK {
+			t.Fatalf("workspace session: HTTP %d", got.Code)
+		}
+		if got := request(f.app, http.MethodGet, "/api/session", "", session, ""); got.Code != http.StatusUnauthorized {
+			t.Fatalf("workspace session must not grant admin access: HTTP %d", got.Code)
+		}
+	})
 	cases := []struct {
 		name   string
 		change func(*googleClaims)

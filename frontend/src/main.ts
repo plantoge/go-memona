@@ -1,6 +1,10 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 import './style.css';
-import './admin.css';
+import './soft-neon.css';
+import { startTheme } from './lib/theme';
 
+// Apply the saved theme before the first render; admin defaults to dark.
+document.documentElement.style.colorScheme = startTheme('dark');
+document.documentElement.classList.add('motion-ready');
 mount(App, { target: document.getElementById('app')! });

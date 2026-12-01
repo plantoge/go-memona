@@ -20,7 +20,7 @@ test('user graph fetch and node detail stay on workspace-scoped user endpoints',
 test('scoped graph hides admin project and archive filters', () => {
   const graph = source('lib/components/KnowledgeGraph.svelte');
   assert.match(graph, /\{#if !scoped\}<label class="project-field">/);
-  assert.match(graph, /\{#if !scoped\}<label class="check"><input type="checkbox" checked=\{archived\}/);
+  assert.match(graph, /\{#if !scoped\}<label class="check pilihan"><input type="checkbox" class="cek" checked=\{archived\}/);
   assert.match(graph, /onsearch\(query\.trim\(\), scoped \? '' : project, scoped \? false : archived\)/);
   assert.equal(compile(graph, { filename: 'KnowledgeGraph.svelte', generate: 'client' }).warnings.length, 0);
 });

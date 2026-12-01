@@ -23,8 +23,8 @@ export function preferredThemeMode(fallback: ThemeMode): ThemeMode {
   try { storage = localStorage; } catch { /* Private mode / restricted storage. */ }
   return readThemeMode(storage, fallback);
 }
-export function startTheme(): Theme {
-  const theme = resolveTheme(preferredThemeMode('system'), window.matchMedia('(prefers-color-scheme: dark)').matches);
+export function startTheme(fallback: ThemeMode = 'system'): Theme {
+  const theme = resolveTheme(preferredThemeMode(fallback), window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = theme;
   return theme;
 }

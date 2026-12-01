@@ -95,7 +95,7 @@
       <p class="hint">Metadata adalah pernyataan penulis, bukan hasil uji otomatis. Mengedit skill aktif selalu mengembalikannya ke draf.</p>
     </section>{/if}
     {#if input.kind !== 'skill'}<section aria-label="Review pengetahuan"><h4>Review pengetahuan</h4>
-      <label class="testing-check"><input type="checkbox" checked={!!input.needs_review} onchange={e => input.needs_review = e.currentTarget.checked}> Perlu ditinjau / ada keraguan yang belum selesai</label>
+      <label class="pilihan"><input type="checkbox" class="cek" checked={!!input.needs_review} onchange={e => input.needs_review = e.currentTarget.checked}> <span>Perlu ditinjau / ada keraguan yang belum selesai</span></label>
       <label for={fieldID('verified_at')}>Waktu verifikasi yang dinyatakan penulis (UTC)</label>
       <input id={fieldID('verified_at')} value={input.verified_at || ''} placeholder="2026-10-23T09:00:00Z" disabled={input.status !== 'verified'} oninput={e => input.verified_at = e.currentTarget.value} aria-invalid={errors.verified_at ? true : undefined} aria-describedby={`${uid}-verification-help`}>
       {#if input.status === 'verified'}<button type="button" class="secondary" onclick={() => input.verified_at = verificationTimeNow()}>Catat waktu sekarang setelah pemeriksaan</button>{/if}
@@ -103,7 +103,7 @@
       {#if errors.verified_at}<p class="inline-error" role="alert">{errors.verified_at}</p>{/if}
       <p class="hint" id={`${uid}-verification-help`}>Waktu ini deklarasi penulis, bukan pemeriksaan otomatis, dan tidak diperbarui otomatis ketika isi berubah. Periksa ulang sumber atau kosongkan waktunya setelah perubahan substansial. Perlu review tetap terlihat dalam retrieval; gunakan sumber dan relasi menggantikan secara eksplisit untuk keputusan yang bertentangan.</p>
     </section>{/if}
-    <label class="testing-check"><input type="checkbox" checked={!!input.is_testing} onchange={e => input.is_testing = e.currentTarget.checked}> Catatan testing / sintetis (dikecualikan dari context default)</label>
+    <label class="pilihan"><input type="checkbox" class="cek" checked={!!input.is_testing} onchange={e => input.is_testing = e.currentTarget.checked}> <span>Catatan testing / sintetis (dikecualikan dari context default)</span></label>
     <p class="hint">Terverifikasi memerlukan bukti pada sumber; ini bukan verifikasi otomatis oleh Memona.</p>
     {#if onduplicates}<section aria-label="Saran catatan serupa"><button type="button" class="secondary" disabled={checking} onclick={checkDuplicates}>{checking ? 'Memeriksa…' : 'Periksa catatan serupa'}</button>
       {#if checkedText === currentText}<p class="hint" role="status">{candidates.length ? `${candidates.length} kandidat serupa. Tinjau ID/revisi sebelum memilih memperbarui catatan lama. Simpan tetap membuat catatan/revisi sesuai editor ini.` : 'Tidak ditemukan kandidat di atas ambang kemiripan; bukan jaminan tidak ada duplikat.'}</p><ul>{#each candidates as candidate}<li><strong>{candidate.title}</strong> · revisi {candidate.revision} · skor leksikal {Math.round(candidate.score * 100)}%<p class="hint">{candidate.id} — {candidate.reason}</p></li>{/each}</ul>{/if}
@@ -116,10 +116,8 @@
   .note-editor { display: grid; gap: 1rem; min-width: 0; }
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 1rem; }
   .editor-field { display: grid; gap: .4rem; min-width: 0; }
-  textarea, input, select { width: 100%; box-sizing: border-box; }
+  textarea, input:not([type='checkbox']), select { width: 100%; box-sizing: border-box; }
   textarea { resize: vertical; }
   textarea[spellcheck='false'] { font-family: monospace; }
   input[readonly] { opacity: .8; }
-  .testing-check { display: flex; align-items: center; gap: .5rem; }
-  .testing-check input { width: auto; }
 </style>

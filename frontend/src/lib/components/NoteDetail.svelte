@@ -8,6 +8,7 @@
   import { relationGroups, constellation } from '../constellation';
   import Icon from './Icon.svelte';
   import Constellation from './Constellation.svelte';
+  import { slidingPill } from '../sliding-pill';
   let { detail, loading, saving, error, contentFirst = false, embedded = false, narrow = false, recent = [], onclose, onretry, onchange, onopen, onsaveconnections, onsavecontent = undefined, onduplicates, onhistory, onrestoreskill }: {
     detail: NoteDetail | null; loading: boolean; saving: boolean; error: string; contentFirst?: boolean;
     embedded?: boolean; narrow?: boolean; recent?: Note[]; onretry?: () => void;
@@ -126,7 +127,7 @@
         <form class="connection-form" onsubmit={save} aria-busy={saving}>
           <p id="relation-help" class="hint">ID catatan dalam proyek {note.project}, dipisahkan baris/koma. Maks. 20 per jenis. Mengosongkan daftar akan menghapus relasi pada revisi baru, bukan menghapus catatan.</p>
           {#if formError}<p id="relation-error" role="alert" class="inline-error" tabindex="-1" bind:this={formErrorBox}>{formError} <a href="#related-ids">Periksa terkait</a> · <a href="#supersedes-ids">Periksa menggantikan</a></p>{/if}
-          <label class="checkbox-row"><input type="checkbox" bind:checked={summaryFlag} disabled={saving || note.kind !== 'knowledge'}> Ringkasan proyek</label>
+          <label class="pilihan"><input type="checkbox" class="cek" bind:checked={summaryFlag} disabled={saving || note.kind !== 'knowledge'}> <span>Ringkasan proyek</span></label>
           <p class="hint">Hanya satu ringkasan nonarsip per proyek; jenis pengetahuan, isi maks. 8000 byte. Ubah isi melalui editor atau MCP. Perubahan metadata skill aktif mengembalikannya ke draf.</p>
           <label for="related-ids">Terkait dengan (ID)</label><textarea id="related-ids" bind:value={related} disabled={saving} rows="3" aria-describedby={formError ? 'relation-help relation-error' : 'relation-help'} aria-invalid={formError ? true : undefined}></textarea>
           <label for="supersedes-ids">Menggantikan (ID)</label><textarea id="supersedes-ids" bind:value={replaces} disabled={saving} rows="3" aria-describedby={formError ? 'relation-help relation-error' : 'relation-help'} aria-invalid={formError ? true : undefined}></textarea>
@@ -190,7 +191,7 @@
       {@const note = detail.note}
       {@const related = constellation(note.connections).nodes[0]?.ref}
       <p class="reader-meta"><span class:verified={note.status === 'verified'}>{#if note.status === 'verified'}<Icon name="verified" />{/if}{statusLabel(note.status)}</span><span>Revisi {note.revision}</span><time datetime={note.updated_at}>{shortDate(note.updated_at)}</time>{#if note.archived}<span>Diarsipkan</span>{/if}</p>
-      <div class="reader-sections" role="group" aria-label="Bagian memori">
+      <div class="reader-sections slider" role="group" aria-label="Bagian memori" use:slidingPill>
         {#each sections as item (item.id)}
           {#if item.id === 'relations'}
             <button type="button" bind:this={relationButton!} aria-pressed={section === item.id} aria-controls="reader-content" disabled={saving} onclick={() => { section = item.id; }}><Icon name={item.icon} />{item.label}</button>
@@ -218,7 +219,7 @@
   {#if detail}<Constellation note={detail.note} {recent} disabled={busy} {onopen} onrelations={showRelations} />{/if}
 {:else}
   <dialog bind:this={dialog!} aria-labelledby="detail-title" onclose={onclose} oncancel={(event) => { if (saving) event.preventDefault(); }}>
-    <div class="dialog-top"><span class="eyebrow">DETAIL MEMORI</span><button type="button" class="secondary" disabled={saving} onclick={() => dialog?.close()}>Tutup</button></div>
+    <div class="dialog-top"><span class="dialog-kind">Detail memori</span><button type="button" class="secondary" disabled={saving} onclick={() => dialog?.close()}>Tutup</button></div>
     <h2 id="detail-title" tabindex="-1" bind:this={heading!}>{detail?.note.title || 'Detail memori'}</h2>
     {@render headingStatus()}
     {#if detail && !loading}

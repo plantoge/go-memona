@@ -15,16 +15,11 @@
   import { createAPI, array, errorMessage, isStale, APIError } from './lib/api';
   import { date, type Note, type NoteDetail as Detail, type APIKey, type Activity, type View, type ConnectionInput } from './lib/types';
   import type { keyInput } from './lib/key-input';
-  import { applyTheme, preferredThemeMode, resolveTheme, type ThemeMode } from './lib/theme';
   import { recentRevisions } from './lib/constellation';
+  import { slidingPill } from './lib/sliding-pill';
+  import { observeScrollChrome } from './lib/scroll-chrome';
+  import ThemeControls from './lib/components/ThemeControls.svelte';
 
-  const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-  const initialMode = preferredThemeMode('dark');
-  let themeMode = $state(initialMode);
-  document.documentElement.dataset.theme = resolveTheme(initialMode, systemTheme.matches);
-  const themeChoices = [{ mode: 'system', icon: 'system', label: 'Ikuti tema sistem' }, { mode: 'light', icon: 'sun', label: 'Mode terang' }, { mode: 'dark', icon: 'moon', label: 'Mode gelap' }] as const;
-  const mobileThemeChoice = $derived(themeChoices[(themeChoices.findIndex(choice => choice.mode === themeMode) + 1) % themeChoices.length]);
-  function setTheme(mode: ThemeMode) { themeMode = mode; applyTheme(mode); }
   let endpoint = $state('');
 
   let session = $state<'checking' | 'out' | 'in'>('checking');
@@ -355,16 +350,15 @@
     const layout = window.matchMedia('(max-width: 850px)');
     function updateLayout() { if (!layout.matches) menuOpen = false; }
     function updateReader() { narrowReader = mobileReader.matches; }
-    function updateTheme() { document.documentElement.dataset.theme = resolveTheme(themeMode, systemTheme.matches); }
+    const stopScroll = observeScrollChrome();
     updateLayout();
     layout.addEventListener('change', updateLayout);
     mobileReader.addEventListener('change', updateReader);
-    systemTheme.addEventListener('change', updateTheme);
     void api.request<{ csrf: string }>('/api/session').then(signedIn).catch(e => {
       signedOut(); status = 'Silakan masuk untuk melanjutkan.';
       if (!(e instanceof APIError && e.status === 401)) showError(e);
     });
-    return () => { layout.removeEventListener('change', updateLayout); mobileReader.removeEventListener('change', updateReader); systemTheme.removeEventListener('change', updateTheme); api.reset(); };
+    return () => { stopScroll(); layout.removeEventListener('change', updateLayout); mobileReader.removeEventListener('change', updateReader); api.reset(); };
   });
   function closeMenu() { menuOpen = false; mobileMenuButton?.focus(); }
   async function toggleMenu() {
@@ -382,23 +376,15 @@
 <a class="skip-link" href="#main">Lewati ke konten</a>
 <p class="sr-only" role="status" aria-live="polite">{status}</p>
 {#snippet brandMark()}<span class="brand-mark" aria-hidden="true"><Icon name="mark" /></span>{/snippet}
-{#snippet themeControls()}
-  <div class="admin-themes" role="group" aria-label="Tema tampilan">
-    {#each themeChoices as choice (choice.mode)}
-      <button type="button" title={choice.label} aria-label={choice.label} aria-pressed={themeMode === choice.mode} onclick={() => setTheme(choice.mode)}><Icon name={choice.icon} /></button>
-    {/each}
-  </div>
-  <button type="button" class="admin-theme-cycle" title={mobileThemeChoice.label} aria-label={`Ubah tema: ${mobileThemeChoice.label}`} onclick={() => setTheme(mobileThemeChoice.mode)}><Icon name={themeChoices.find(choice => choice.mode === themeMode)!.icon} /></button>
-{/snippet}
 {#if session === 'out'}
-  <div class="utility-controls">{@render themeControls()}</div>
+  <div class="utility-controls"><ThemeControls /></div>
   <main id="main" class="login-wrap admin-login" aria-labelledby="login-title" tabindex="-1">
-    <div class="login-card">
+    <div class="login-card" data-reveal>
       <div class="brand">{@render brandMark()} memona</div>
       <h1 id="login-title">Masuk</h1>
       {#if error}<p class="inline-error" role="alert">{error}</p>{/if}
       <form onsubmit={login}><label for="password">Kata sandi administrator</label><input id="password" bind:this={passwordField!} bind:value={password} type="password" autocomplete="current-password" required><button type="submit" class="primary full" disabled={authBusy}>{authBusy ? 'Memverifikasi…' : 'Masuk ke ruang memori'}</button></form>
-      <p class="hint">Administrator Memona</p>
+      <p class="hint">Untuk ruang pribadi atau tim, <a href="/workspace">masuk dengan Google</a>.</p>
     </div>
   </main>
 {:else if session === 'checking'}
@@ -407,7 +393,7 @@
   <div class="admin-shell">
     <aside class="admin-rail" aria-label="Ruang kerja">
       <div class="brand">{@render brandMark()}<span class="sr-only">Memona</span></div>
-      <nav aria-label="Navigasi utama">
+      <nav class="slider" aria-label="Navigasi utama" use:slidingPill>
         {#each [...mobileViews.map(item => item.name), ...otherViews] as name (name)}
           <button type="button" class:rail-divider={name === 'keys'} title={titles[name]} aria-current={view === name ? 'page' : undefined} disabled={navLocked} onclick={() => switchView(name)}><Icon name={name === 'keys' ? 'key' : name} /><span class="sr-only">{titles[name]}</span></button>
         {/each}
@@ -416,14 +402,14 @@
     </aside>
     <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1" inert={menuOpen} bind:this={main!}>
       <div class="admin-topbar">
-        <div class="admin-crumb"><Icon name="projects" /><span>Ruang kerja</span><span aria-hidden="true">/</span><strong>{view === 'notes' ? 'Memori' : titles[view]}</strong></div>
+        <div class="admin-crumb" data-reveal><Icon name="projects" /><span>Ruang kerja</span><span aria-hidden="true">/</span><strong>{view === 'notes' ? 'Memori' : titles[view]}</strong></div>
         <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>
         <div class="admin-top-actions">
           <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" disabled={loading || detailLoading || navLocked} onclick={refresh}><Icon name="refresh" /></button>
-          {@render themeControls()}
+          <ThemeControls />
         </div>
       </div>
-      <header class="admin-page-heading">
+      <header class="admin-page-heading" data-reveal="1">
         <div><h1>{titles[view]}</h1>
           {#if collectionView}<p>{loading ? 'Memuat daftar…' : error ? 'Daftar belum tersedia.' : `${notes.length} ${view === 'skills' ? 'skill' : 'memori'} di ${new Set(notes.map(note => note.project)).size} proyek`}</p>{/if}
         </div>
@@ -464,7 +450,7 @@
     {#if menuOpen}
       <button type="button" class="admin-menu-scrim" aria-label="Tutup menu navigasi" tabindex="-1" onclick={closeMenu}></button>
     {/if}
-    <nav class="admin-bottom-nav" aria-label="Navigasi utama">
+    <nav class="admin-bottom-nav slider" aria-label="Navigasi utama" use:slidingPill>
       {#each mobileViews as item (item.name)}
         <button type="button" aria-current={view === item.name ? 'page' : undefined} disabled={navLocked} onclick={() => switchView(item.name)}><Icon name={item.name} />{item.label}</button>
       {/each}

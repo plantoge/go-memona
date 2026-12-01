@@ -166,7 +166,12 @@ func (a *App) googleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: userCookie, Value: token, Path: "/", HttpOnly: true, Secure: a.cfg.SecureCookies || a.tunnelHost != "", SameSite: http.SameSiteLaxMode, MaxAge: 8 * 60 * 60})
 	a.audit("user:"+user.ID, "login", "")
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	// A 3xx preserves the cross-site fetch metadata from Google, so the
+	// boundary would deny the next request. Navigate from a same-origin document.
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = io.WriteString(w, `<!doctype html><html lang="id"><head><meta charset="utf-8">`+
+		`<meta http-equiv="refresh" content="0;url=`+workspacePath+`"><title>Memona — Membuka ruang kerja</title>`+
+		`</head><body><p><a href="`+workspacePath+`">Lanjut ke ruang kerja</a></p></body></html>`)
 }
 
 func (a *App) userSession(w http.ResponseWriter, r *http.Request) {

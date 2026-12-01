@@ -34,7 +34,7 @@
 <section aria-labelledby="projects-heading">
   <div class="section-heading"><div><h2 id="projects-heading">Proyek</h2><p class="muted">Satu slug yang stabil untuk beberapa mesin dan worktree.</p></div><button type="button" class="primary" disabled={busy || loading} onclick={() => open()}>Daftarkan proyek</button></div>
   <p class="hint">Registry hanya metadata. Alias tidak memperluas scope key; arsip proyek tidak mengarsipkan catatan atau mencabut key. Tidak ada pemindaian lokasi otomatis.</p>
-  <div class="filters"><label>Cari proyek<input bind:value={query} maxlength="200" placeholder="Nama, slug atau alias"></label><label class="check-label"><input type="checkbox" bind:checked={showArchived}> Sertakan proyek diarsipkan</label></div>
+  <div class="filters"><label>Cari proyek<input bind:value={query} maxlength="200" placeholder="Nama, slug atau alias"></label><label class="pilihan"><input type="checkbox" role="switch" class="sakelar" bind:checked={showArchived}> <span>Sertakan proyek diarsipkan</span></label></div>
   <div class="stack" aria-busy={loading}>
     {#if loading}<p role="status">Memuat proyek…</p>{:else}
       <p class="hint" role="status">{visible.length} dari {entries.length} proyek terdaftar</p>
@@ -57,13 +57,13 @@
     <label>Deskripsi<textarea bind:value={description} rows="3" maxlength="2000"></textarea></label>
     <label>Alias / referensi lokasi (satu per baris)<textarea bind:value={aliases} rows="4" maxlength="4020" aria-describedby="alias-help"></textarea></label>
     <p id="alias-help" class="hint">Maksimal 20 referensi informasional. Jangan masukkan credential, URL bertoken, atau lokasi pribadi yang tidak perlu. Lokasi tidak diakses server.</p>
-    <label class="check-label"><input type="checkbox" bind:checked={archived}> Arsipkan metadata proyek</label>
+    <label class="pilihan"><input type="checkbox" class="cek" bind:checked={archived}> <span>Arsipkan metadata proyek</span></label>
     <button type="submit" class="primary">{busy ? 'Menyimpan…' : 'Simpan proyek'}</button>
   </fieldset></form>
 </dialog>
 <style>
   fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 1rem; min-width: 0; }
-  label { display: grid; gap: .4rem; } .check-label { display: flex; align-items: center; gap: .5rem; }
+  label { display: grid; gap: .4rem; }
   input:not([type='checkbox']), textarea { width: 100%; box-sizing: border-box; } textarea { resize: vertical; }
   article { overflow-wrap: anywhere; } dialog { max-width: 42rem; } .actions { flex-wrap: wrap; }
 </style>

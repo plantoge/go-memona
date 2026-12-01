@@ -2,6 +2,8 @@
   import { onDestroy, type Snippet } from 'svelte';
   import { kindLabels, statusLabel, shortDate, type Note } from '../types';
   import Icon from './Icon.svelte';
+  import DatePicker from './DatePicker.svelte';
+  import { slidingPill } from '../sliding-pill';
   let { notes, projects, loading, projectLoading, skills, reading, selected, busy, preview, reader, onsearch, onopen, onpreview }: {
     notes: Note[]; projects: string[]; loading: boolean; projectLoading: boolean; skills: boolean;
     reading: boolean; selected: string; busy: boolean; preview: boolean; reader: Snippet;
@@ -36,12 +38,12 @@
 </script>
 
 <div class="collection" class:reading>
-  <form class="collection-toolbar" role="search" onsubmit={(event) => { event.preventDefault(); search(); }}>
+  <form class="collection-toolbar" data-reveal="2" role="search" onsubmit={(event) => { event.preventDefault(); search(); }}>
     <div class="collection-search"><label class="sr-only" for="query">Cari memori</label><input id="query" type="search" bind:value={query} oninput={scheduleSearch} placeholder="Cari judul atau isi memori…" autocomplete="off"><button type="submit" aria-label="Cari" title="Cari"><Icon name="search" /></button></div>
     <div class="collection-project"><label class="sr-only" for="project-filter">Proyek</label><Icon name="projects" /><select id="project-filter" bind:value={project} disabled={projectLoading} onchange={search}><option value="">Semua proyek</option>{#each projects as p}<option value={p}>{p}</option>{/each}</select></div>
   </form>
   <div class="collection-tools">
-    {#if !skills}<div class="kind-filters" role="group" aria-label="Jenis memori">
+    {#if !skills}<div class="kind-filters slider" role="group" aria-label="Jenis memori" use:slidingPill>
       {#each kinds as item (item.value)}<button type="button" aria-pressed={kind === item.value} onclick={() => { kind = item.value; search(); }}>{item.label}</button>{/each}
     </div>{/if}
     <details class="collection-filters"><summary><Icon name="filter" /> Filter lanjutan</summary>
@@ -49,10 +51,10 @@
       <label>Arsip<select bind:value={archive}><option value="all">Semua</option><option value="active">Nonarsip</option><option value="archived">Diarsipkan</option></select></label>
       <label>Status<select bind:value={statusFilter}><option value="">Semua</option><option value="unverified">Belum diverifikasi</option><option value="verified">Terverifikasi</option><option value="draft">Draft</option><option value="active">Skill aktif</option></select></label>
       <label>Penulis<input bind:value={author} maxlength="200" placeholder="Nama/identitas penulis"></label>
-      <label>Diperbarui mulai<input type="date" bind:value={after}></label>
-      <label>Sampai<input type="date" bind:value={before}></label>
-      <label><input type="checkbox" bind:checked={onlyNeedsReview}> Hanya perlu ditinjau</label>
-      <label><input type="checkbox" bind:checked={hideTesting}> Sembunyikan catatan berlabel testing</label>
+      <DatePicker label="Diperbarui mulai" bind:value={after} />
+      <DatePicker label="Sampai" bind:value={before} />
+      <label class="pilihan"><input type="checkbox" role="switch" class="sakelar" bind:checked={onlyNeedsReview}> <span>Hanya perlu ditinjau</span></label>
+      <label class="pilihan"><input type="checkbox" role="switch" class="sakelar" bind:checked={hideTesting}> <span>Sembunyikan catatan berlabel testing</span></label>
     </div>
     <p class="hint">Filter ini hanya memeriksa maksimal 500 hasil yang dimuat. Label testing eksplisit dari penulis; catatan lama tidak diklasifikasikan otomatis.</p>
     </details>

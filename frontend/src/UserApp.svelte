@@ -3,11 +3,15 @@
   import Icon from './lib/components/Icon.svelte';
   import KnowledgeGraph from './lib/components/KnowledgeGraph.svelte';
   import { EMPTY_GRAPH, graphData } from './lib/graph';
-  import { applyTheme, type Theme } from './lib/theme';
+  import ThemeControls from './lib/components/ThemeControls.svelte';
+  import DatePicker from './lib/components/DatePicker.svelte';
+  import { observeScrollChrome } from './lib/scroll-chrome';
+  import { slidingPill } from './lib/sliding-pill';
   import { createAPI, array, errorMessage, isStale } from './lib/api';
   import { date, kindLabels, statusLabel, type Note, type GraphData } from './lib/types';
   import { splitWorkspaces, notePath, expiryValue, type Workspace, type Invitation, type UserKey } from './user-contract';
   type View = 'notes' | 'graph' | 'keys' | 'teams';
+  const views = [{ id: 'notes', label: 'Memori', short: 'Memori', icon: 'notes' }, { id: 'graph', label: 'Knowledge Graph', short: 'Graf', icon: 'graph' }, { id: 'keys', label: 'Kunci MCP', short: 'Kunci MCP', icon: 'key' }, { id: 'teams', label: 'Tim & undangan', short: 'Tim', icon: 'projects' }] as const;
   type NoteInput = { workspace_id: string; kind: string; title: string; content: string; status: string; source: string };
   const blankNote = (): NoteInput => ({ workspace_id: '', kind: 'knowledge', title: '', content: '', status: 'unverified', source: '' });
 
@@ -36,11 +40,8 @@
   let error = $state('');
   let message = $state('');
   let loadID = 0;
-  let theme = $state<Theme>(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-  let sidebarOpen = $state(true);
-  let compactLayout = $state(false);
   let main = $state<HTMLElement>();
-  function toggleTheme() { theme = theme === 'dark' ? 'light' : 'dark'; applyTheme(theme); }
+  const viewTitle = $derived(views.find(item => item.id === view)?.label);
   const api = createAPI(() => { clearSession(); message = 'Sesi berakhir. Silakan masuk kembali.'; });
   const workspaces = $derived(personal ? [personal, ...teams] : teams);
   const current = $derived(workspaces.find(w => w.id === workspaceID));
@@ -63,24 +64,10 @@
     }
   }
   onMount(() => {
-    const layout = window.matchMedia('(max-width: 1024px)');
-    function updateLayout() {
-      if (compactLayout !== layout.matches) {
-        compactLayout = layout.matches;
-        sidebarOpen = !layout.matches;
-      }
-    }
-    updateLayout();
-    layout.addEventListener('change', updateLayout);
+    const stopScroll = observeScrollChrome();
     void initialize();
-    return () => { layout.removeEventListener('change', updateLayout); api.reset(); };
+    return () => { stopScroll(); api.reset(); };
   });
-  function closeMenuOnEscape(event: KeyboardEvent) {
-    if (event.key === 'Escape' && compactLayout && sidebarOpen) {
-      sidebarOpen = false;
-      document.querySelector<HTMLButtonElement>('.sidebar-toggle')?.focus();
-    }
-  }
 
   async function loadWorkspaces(preferred = workspaceID) {
     const result = array(await api.request<Workspace[] | null>('/api/user/workspaces'));
@@ -126,11 +113,10 @@
   function switchView(next: View) {
     if (token && next !== 'keys' && !confirm('Token baru akan disembunyikan. Sudah menyimpannya dengan aman?')) return;
     if (token && next !== 'keys') dismissToken();
-    if (next === view) { if (compactLayout) sidebarOpen = false; return; }
+    if (next === view) return;
     graphQuery = '';
     view = next; message = '';
-    if (compactLayout) sidebarOpen = false;
-    void tick().then(() => main?.focus());
+    void tick().then(() => { main?.focus(); main?.scrollIntoView({ block: 'start' }); });
     void loadView();
   }
   async function action(task: () => Promise<void>) {
@@ -233,19 +219,20 @@
 </script>
 
 <svelte:head><title>Memona — Ruang kerja saya</title></svelte:head>
-<svelte:window onkeydown={closeMenuOnEscape} />
 <a class="skip-link" href="#main">Lewati ke konten</a>
-<div class="utility-controls">
-  <button type="button" class="icon-button" aria-label={theme === 'dark' ? 'Gunakan mode terang' : 'Gunakan mode gelap'} title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'} onclick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
-  {#if session === 'in'}<button type="button" class="icon-button" aria-label="Muat ulang data" title="Muat ulang data" onclick={() => loadView()} disabled={loading || busy}><Icon name="refresh" /></button>{/if}
-</div>
+{#snippet brandMark()}<span class="brand-mark" aria-hidden="true"><Icon name="mark" /></span>{/snippet}
+{#snippet navigation(mobile = false)}
+  {#each views as item (item.id)}
+    <button type="button" title={item.label} aria-current={view === item.id ? 'page' : undefined} disabled={busy} onclick={() => switchView(item.id)}><Icon name={item.icon} /><span class:sr-only={!mobile}>{mobile ? item.short : item.label}</span></button>
+  {/each}
+{/snippet}
 <div class="user-dashboard">
   {#if session === 'checking'}
-    <main id="main" class="center-state"><p role="status">Memeriksa sesi…</p></main>
+    <main id="main" class="center-state" tabindex="-1"><p role="status">Memeriksa sesi…</p></main>
   {:else if session === 'out'}
-    <main id="main" class="login-wrap"><section class="login-card" aria-labelledby="login-title">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">m</span> memona<span class="brand-dot" aria-hidden="true">.</span></div>
-      <p class="eyebrow">MEMORI YANG TETAP TERHUBUNG</p>
+    <div class="utility-controls"><ThemeControls fallback="system" /></div>
+    <main id="main" class="login-wrap" tabindex="-1"><section class="login-card" aria-labelledby="login-title" data-reveal>
+      <div class="brand">{@render brandMark()} memona</div>
       <h1 id="login-title">Pengetahuan Anda,<br><span>selalu terhubung.</span></h1>
       <p>Simpan ide, keputusan, dan konteks kerja dalam satu ruang yang mudah ditemukan kembali. Mulai dari ruang pribadi, lalu bangun pengetahuan bersama tim.</p>
       <div class="login-features" aria-label="Fitur ruang kerja"><span><Icon name="notes" /> Catatan tertata</span><span><Icon name="graph" /> Peta keterkaitan</span><span><Icon name="projects" /> Ruang tim</span></div>
@@ -253,36 +240,33 @@
       {#if message}<p class="notice" role="status">{message}</p>{/if}
       <a class="user-primary-link primary full" href="/auth/google/start">Masuk dengan Google</a>
       <p class="hint">Jika login Google belum tersedia, hubungi administrator.</p>
-      <p class="hint">Administrator? <a href="/admin">Buka dashboard admin</a></p>
+      <p class="hint">Administrator? <a href="/">Masuk dengan kata sandi</a>.</p>
     </section></main>
   {:else}
-    <div class="shell" class:sidebar-closed={!sidebarOpen} class:compact-layout={compactLayout}>
-      {#if compactLayout && sidebarOpen}<button type="button" class="sidebar-scrim" aria-label="Tutup menu navigasi" tabindex="-1" onclick={() => { sidebarOpen = false; }}></button>{/if}
-      <button type="button" class="sidebar-toggle" aria-expanded={sidebarOpen} aria-controls="sidebar-content" aria-label={compactLayout ? sidebarOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi' : sidebarOpen ? 'Ciutkan menu navigasi' : 'Perluas menu navigasi'} title={sidebarOpen ? 'Tutup menu' : 'Buka menu'} onclick={() => { sidebarOpen = !sidebarOpen; }}>
-        <Icon name="panel" /><span class="toggle-label">{compactLayout ? sidebarOpen ? 'Tutup menu' : 'Menu' : 'Memona'}</span><span class="toggle-chevron"><Icon name="chevron" /></span>
-      </button>
-      <aside id="sidebar-content" class="sidebar" aria-label="Ruang kerja" aria-hidden={compactLayout && !sidebarOpen} inert={compactLayout && !sidebarOpen}>
-        <div class="sidebar-inner">
-          <div class="sidebar-brand"><span class="brand-mark" aria-hidden="true">m</span><span class="nav-text">memona</span></div>
+    <div class="admin-shell">
+      <aside class="admin-rail" aria-label="Ruang kerja">
+        <div class="brand">{@render brandMark()}<span class="sr-only">Memona</span></div>
+        <nav class="slider" aria-label="Navigasi utama" use:slidingPill>{@render navigation()}</nav>
+        <button type="button" class="rail-logout" aria-label="Keluar" title="Keluar" disabled={busy} onclick={logout}><Icon name="logout" /></button>
+      </aside>
+      <main id="main" class="admin-workspace" tabindex="-1" bind:this={main!}>
+        <div class="admin-topbar">
+          <div class="admin-crumb"><Icon name="projects" /><span>Ruang kerja</span><span aria-hidden="true">/</span><strong>{viewTitle}</strong></div>
+          <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>
+          <div class="admin-top-actions">
+            <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" onclick={() => loadView()} disabled={loading || busy}><Icon name="refresh" /></button>
+            <ThemeControls fallback="system" />
+            <button type="button" class="admin-refresh workspace-logout" aria-label="Keluar" title="Keluar" disabled={busy} onclick={logout}><Icon name="logout" /></button>
+          </div>
+        </div>
+        <header class="workspace-heading admin-page-heading" data-reveal="1">
+          <div><h1>{viewTitle}</h1>{#if user}<p>{user.name || user.email}</p>{/if}</div>
           <div class="workspace-picker"><label for="workspace">Ruang kerja</label>
             <select id="workspace" value={workspaceID} onchange={changeWorkspace} disabled={busy}>
               {#each workspaces as workspace (workspace.id)}<option value={workspace.id}>{workspace.name}{workspace.id === personal?.id ? ' · Pribadi' : ''}</option>{/each}
             </select>
             {#if current?.role}<p class="hint">Peran: {current.role}</p>{/if}
           </div>
-          <nav aria-label="Navigasi utama" class={`active-${view}`}>
-            <span class="nav-indicator" aria-hidden="true"></span>
-            <button type="button" aria-label="Memori" title={!sidebarOpen ? 'Memori' : undefined} aria-current={view === 'notes' ? 'page' : undefined} onclick={() => switchView('notes')} disabled={busy}><Icon name="notes" /><span class="nav-text">Memori</span></button>
-            <button type="button" aria-label="Knowledge Graph" title={!sidebarOpen ? 'Knowledge Graph' : undefined} aria-current={view === 'graph' ? 'page' : undefined} onclick={() => switchView('graph')} disabled={busy}><Icon name="graph" /><span class="nav-text">Knowledge Graph</span></button>
-            <button type="button" aria-label="Kunci MCP" title={!sidebarOpen ? 'Kunci MCP' : undefined} aria-current={view === 'keys' ? 'page' : undefined} onclick={() => switchView('keys')} disabled={busy}><Icon name="keys" /><span class="nav-text">Kunci MCP</span></button>
-            <button type="button" aria-label="Tim & undangan" title={!sidebarOpen ? 'Tim & undangan' : undefined} aria-current={view === 'teams' ? 'page' : undefined} onclick={() => switchView('teams')} disabled={busy}><Icon name="projects" /><span class="nav-text">Tim & undangan</span></button>
-          </nav>
-          <div class="sidebar-bottom"><p class="sidebar-account nav-text">{user?.name || user?.email}</p><button type="button" class="secondary sidebar-logout" aria-label="Keluar" title={!sidebarOpen ? 'Keluar' : undefined} disabled={busy} onclick={logout}><Icon name="logout" /><span class="nav-text">Keluar</span></button></div>
-        </div>
-      </aside>
-      <main id="main" tabindex="-1" bind:this={main!} inert={compactLayout && sidebarOpen}>
-        <header class="workspace-heading"><span class="eyebrow">RUANG KERJA / {current?.name || 'MEMONA'}</span><h1>{view === 'notes' ? 'Memori' : view === 'graph' ? 'Knowledge Graph' : view === 'keys' ? 'Kunci MCP' : 'Tim & undangan'}</h1>
-          {#if !sidebarOpen && !compactLayout}<div class="collapsed-workspace"><label for="workspace-collapsed">Ruang kerja</label><select id="workspace-collapsed" value={workspaceID} onchange={changeWorkspace} disabled={busy}>{#each workspaces as workspace (workspace.id)}<option value={workspace.id}>{workspace.name}{workspace.id === personal?.id ? ' · Pribadi' : ''}</option>{/each}</select></div>{/if}
         </header>
         {#if error}<p class="alert" role="alert">{error}</p>{/if}
         {#if message}<p class="notice" role="status">{message}</p>{/if}
@@ -300,19 +284,19 @@
               <div class="form-actions"><button type="button" class="secondary" onclick={() => editing = false} disabled={busy}>Batal</button><button class="primary" disabled={busy} type="submit">{busy ? 'Menyimpan…' : 'Simpan memori'}</button></div>
             </form>
           {:else if selected}
-            <article class="panel note-detail"><div class="section-head"><div><p class="eyebrow">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div><button type="button" class="secondary" onclick={() => selected = null}>Tutup</button></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p><pre class="note-body">{selected.content}</pre><button class="secondary" type="button" onclick={() => { if (selected) startNote(selected); }} disabled={busy}>Sunting</button></article>
+            <article class="panel note-detail"><div class="section-head"><div><p class="note-caption">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div><button type="button" class="secondary" onclick={() => selected = null}>Tutup</button></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p><pre class="note-body">{selected.content}</pre><button class="secondary" type="button" onclick={() => { if (selected) startNote(selected); }} disabled={busy}>Sunting</button></article>
           {/if}
           {#if !loading && notes.length === 0}<p class="empty">Belum ada memori di ruang kerja ini.</p>{/if}
           <ul class="item-list">{#each notes as note (note.id)}<li><button type="button" class="item-button" onclick={() => openNote(note)}><strong>{note.title}</strong><span>{kindLabels[note.kind] || note.kind} · {statusLabel(note.status)} · {date(note.updated_at)}</span></button></li>{/each}</ul>
         {:else if view === 'graph'}
           <p class="lead">Jelajahi hubungan eksplisit antarmemori di {current?.name || 'ruang kerja ini'}. Hanya catatan aktif dalam ruang kerja ini yang ditampilkan.</p>
-          {#if selected}<article class="panel note-detail" aria-label="Detail memori"><div class="section-head"><div><p class="eyebrow">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div><button type="button" class="secondary" onclick={() => selected = null}>Tutup</button></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p><pre class="note-body">{selected.content}</pre><button type="button" class="secondary" onclick={() => { view = 'notes'; startNote(selected!); }} disabled={busy}>Sunting di Memori</button></article>{/if}
+          {#if selected}<article class="panel note-detail" aria-label="Detail memori"><div class="section-head"><div><p class="note-caption">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div><button type="button" class="secondary" onclick={() => selected = null}>Tutup</button></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p><pre class="note-body">{selected.content}</pre><button type="button" class="secondary" onclick={() => { view = 'notes'; startNote(selected!); }} disabled={busy}>Sunting di Memori</button></article>{/if}
           <div class="user-graph">{#key workspaceID}<KnowledgeGraph data={graph} projects={[]} {loading} projectLoading={false} scoped suspended={!!selected} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} />{/key}</div>
           {#if graph.truncated}<p class="hint" role="status">Graph dibatasi. Persempit pencarian untuk melihat catatan lain.</p>{/if}
         {:else if view === 'keys'}
           <p class="lead">Buat kunci untuk menghubungkan MCP ke ruang kerja yang dipilih. Token baru hanya ditampilkan sekali.</p><p class="hint">Endpoint MCP: <code>{window.location.origin}/mcp</code>. Project untuk tool MCP: <code>{current?.project || '—'}</code>. Gunakan project ini saat menyimpan atau mencari memori di ruang kerja terpilih.</p><p class="hint">Batas awal: 100 kunci per akun, termasuk kunci yang dicabut.</p>
           {#if token}<section class="panel token-panel" aria-label="Token kunci baru"><h2>Salin token sekarang</h2><p>Jangan bagikan token ini. Setelah ditutup, token tidak dapat ditampilkan kembali.</p><code>{token}</code><button type="button" class="quiet" onclick={dismissToken}>Saya sudah menyimpan token</button></section>{/if}
-          <form class="panel form-grid" onsubmit={createKey}><h2>Kunci baru</h2><label>Nama kunci<input required maxlength="100" bind:value={keyName}></label><label>Kedaluwarsa (opsional)<input type="date" bind:value={keyExpiry}></label><fieldset class="wide"><legend>Izin</legend>{#each ['read', 'write'] as permission}<label class="check"><input type="checkbox" checked={keyPermissions.includes(permission)} onchange={() => togglePermission(permission)}>{permission}</label>{/each}</fieldset><div class="form-actions"><button class="button primary" type="submit" disabled={busy || !keyPermissions.length}>Buat kunci</button></div></form>
+          <form class="panel form-grid" onsubmit={createKey}><h2>Kunci baru</h2><label>Nama kunci<input required maxlength="100" bind:value={keyName}></label><DatePicker label="Kedaluwarsa (opsional)" bind:value={keyExpiry} /><fieldset class="wide"><legend>Izin</legend>{#each ['read', 'write'] as permission}<label class="pilihan"><input type="checkbox" class="cek" checked={keyPermissions.includes(permission)} onchange={() => togglePermission(permission)}>{permission}</label>{/each}</fieldset><div class="form-actions"><button class="button primary" type="submit" disabled={busy || !keyPermissions.length}>Buat kunci</button></div></form>
           <h2>Kunci Anda</h2>{#if !loading && keys.length === 0}<p class="empty">Belum ada kunci.</p>{/if}
           <ul class="item-list">{#each keys as key (key.id)}<li class="item-row"><div><strong>{key.name}</strong><span>{key.prefix || key.id} · {key.permissions.join(', ')} · {key.revoked ? 'Dicabut' : 'Aktif'}{key.expires_at ? ` · Berlaku hingga ${date(key.expires_at)}` : ''}</span><span>Ruang kerja: {workspaces.find(w => w.id === key.workspace_id)?.name || key.workspace_id}</span></div>{#if !key.revoked}<button type="button" class="danger" onclick={() => revoke(key)} disabled={busy}>Cabut</button>{/if}</li>{/each}</ul>
         {:else}
@@ -322,6 +306,7 @@
           <ul class="item-list">{#each invitations as invitation (invitation.id)}<li class="item-row"><div><strong>{invitation.workspace_name}</strong><span>{invitation.email}{invitation.status ? ` · ${invitation.status}` : ''}</span></div>{#if !invitation.status || invitation.status === 'pending'}<button type="button" class="button" onclick={() => accept(invitation.id)} disabled={busy}>Terima</button>{/if}</li>{/each}</ul>
         {/if}
       </main>
+      <nav class="admin-bottom-nav slider" aria-label="Navigasi utama" use:slidingPill>{@render navigation(true)}</nav>
     </div>
   {/if}
 </div>

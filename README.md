@@ -34,7 +34,7 @@ make start
 
 Dari folder proyek, tanpa build/isi password lagi. `make run` juga bisa dipakai lagi bila ingin **build ulang lalu start**, tanpa membuat ulang akun/config; menolak jika server masih aktif. `make status` untuk melihat indikasi proses aktif. `make start` tetap di foreground dan tidak otomatis hidup setelah reboot.
 
-Di dashboard admin (`/admin`), buat API key berbeda untuk tiap agen lama melalui menu **MCP Server**; token tampil sekali. Pengguna Google (bila dikonfigurasi) masuk di `/` dan dapat membuat key untuk memori pribadi atau team. Jangan gunakan password admin sebagai API key.
+Di dashboard admin (`/`), buat API key berbeda untuk tiap agen lama melalui menu **MCP Server**; token tampil sekali. Pengguna Google (bila dikonfigurasi) mengikuti tautan masuk di halaman utama ke `/workspace` dan dapat membuat key untuk memori pribadi atau tim. Jangan gunakan password admin sebagai API key.
 
 Untuk mengaktifkan Google, isi `google_client_id` dan `google_client_secret` di `config.json` lokal, pastikan file privat (`0600`), dan cocokkan redirect URI dengan `public_url`; lihat [panduan akun/team](docs/akun-team.md). Jangan masukkan secret ke Git atau chat.
 

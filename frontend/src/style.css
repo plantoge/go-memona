@@ -253,5 +253,5 @@ summary { padding: 14px 0; cursor: pointer; font-weight: 600; }.history-item { p
   .key-card-actions, .revision-selectors { flex-wrap: wrap; }
   .login-card { padding: 24px 18px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-ui="soft-neon"]), :root:not([data-ui="soft-neon"]) *, :root:not([data-ui="soft-neon"]) ::before, :root:not([data-ui="soft-neon"]) ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 @supports not (backdrop-filter: blur(1px)) { .sidebar, .sidebar-toggle, .login-card, .stat, .filters, .note-card, .panel, .activity-item, .endpoint-card, .key-manager, dialog { background: var(--surface); } }

@@ -70,36 +70,31 @@ try:
     process = start()
     with urllib.request.urlopen(origin + "/") as response:
         page = response.read().decode()
-        assert "script-src 'self'" in response.headers["Content-Security-Policy"]
+        assert "style-src 'self'" in response.headers["Content-Security-Policy"]
+        assert 'data-dashboard="admin"' in page and 'data-ui="soft-neon"' in page
+    with urllib.request.urlopen(origin + "/workspace") as response:
+        workspace = response.read().decode()
+        assert "style-src 'self'" in response.headers["Content-Security-Policy"]
+        assert 'data-dashboard="user"' in workspace and 'data-ui="soft-neon"' in workspace
     assets = re.findall(r'(?:src|href)="(/assets/[^\"]+)"', page)
     assert len(assets) >= 2, "built frontend assets missing"
-    for asset in assets:
+    workspace_assets = re.findall(r'(?:src|href)="(/assets/[^\"]+)"', workspace)
+    assert len(workspace_assets) >= 2, "built workspace assets missing"
+    for asset in dict.fromkeys(assets + workspace_assets):
         with urllib.request.urlopen(origin + asset) as response:
             assert response.status == 200 and len(response.read()) > 0
         with urllib.request.urlopen(urllib.request.Request(origin + asset, method="HEAD")) as response:
             assert response.read() == b"", "HEAD returned body"
-    # The graph is loaded from the admin entry point, not the user home.
-    with urllib.request.urlopen(origin + "/admin") as response:
-        admin_page = response.read().decode()
-    admin_assets = re.findall(r'(?:src|href)="(/assets/[^\"]+)"', admin_page)
-    entry_js = next(asset for asset in admin_assets if asset.endswith('.js'))
-    with urllib.request.urlopen(origin + entry_js) as response:
-        entry_source = response.read().decode()
-    graph_assets = set(re.findall(r'three-graph-renderer-[A-Za-z0-9_-]+\.js', entry_source))
-    # Vite may place the dynamic import in the graph component chunk rather
-    # than directly in the admin entry. Only inspect files linked in the
-    # embedded admin build, never arbitrary server paths.
-    if not graph_assets:
-        for name in (asset.rsplit('/', 1)[-1] for asset in admin_assets if asset.endswith('.js')):
-            if name == entry_js.rsplit('/', 1)[-1]:
-                continue
-            with urllib.request.urlopen(origin + '/assets/' + name) as response:
-                graph_assets.update(re.findall(r'three-graph-renderer-[A-Za-z0-9_-]+\.js', response.read().decode()))
+    # Vite may put the lazy graph import in a shared module-preload chunk.
+    graph_assets = set()
+    for asset in (asset for asset in assets if asset.endswith('.js')):
+        with urllib.request.urlopen(origin + asset) as response:
+            graph_assets.update(re.findall(r'three-graph-renderer-[A-Za-z0-9_-]+\.js', response.read().decode()))
     assert graph_assets, 'lazy graph chunk reference missing'
     for asset in graph_assets:
         with urllib.request.urlopen(origin + '/assets/' + asset) as response:
             assert response.status == 200 and len(response.read()) > 0
-    for private_path in ["/config.json", "/frontend/src/App.svelte", "/data/", "/app.js"]:
+    for private_path in ["/config.json", "/frontend/src/App.svelte", "/data/", "/app.js", "/admin", "/admin/", "/admin.html"]:
         try:
             urllib.request.urlopen(origin + private_path)
             raise AssertionError("private or legacy path exposed")
