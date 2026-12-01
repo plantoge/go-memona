@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Memona / Soft Pine</title>
+  <script>
+    (() => {
+      const params = new URLSearchParams(location.search);
+      const query = params.get('theme');
+      const neon = params.get('palette') === 'neon-dark-purple-pink';
+      const root = document.documentElement;
+      let saved;
+      if (neon) {
+        root.dataset.preset = 'neon-dark-purple-pink';
+        document.title = 'Memona / Soft Neon';
+      }
+      const key = neon ? 'soft-neon-preview-theme' : 'soft-pine-preview-theme';
+      root.dataset.themeKey = key;
+      try { saved = localStorage.getItem(key); } catch {}
+      const mode = [query, saved].find(value => ['system', 'light', 'dark'].includes(value)) || (neon ? 'dark' : 'system');
+      const theme = mode === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : mode;
+      root.dataset.mode = mode;
+      root.dataset.theme = theme;
+      const layout = params.get('layout');
+      if (['editorial', 'constellation'].includes(layout)) root.dataset.layout = layout;
+      else if (neon && !layout) root.dataset.layout = 'editorial';
+      root.style.colorScheme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="soft-pine-assets/mockup.css">
+  <link rel="stylesheet" href="soft-pine-assets/constellation.css">
+  <link rel="stylesheet" href="soft-pine-assets/soft-neon.css">
+  <script src="soft-pine-assets/mockup.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true" width="0" height="0">
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M4.7 16.8C4.7 12 7.3 7 11 5.6c1.7 4 .5 8.9-3 11.8M10.2 17.2C12 11.7 15 8.7 19.4 8.4c.4 5-3.3 9-7.9 9.5M5 19h12"/></symbol>
+    <symbol id="i-notes" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6m-6 4h6m-6 4h3"/></symbol>
+    <symbol id="i-skill" viewBox="0 0 24 24"><path d="M12 3c.8 5.6 3.4 8.2 9 9-5.6.8-8.2 3.4-9 9-.8-5.6-3.4-8.2-9-9 5.6-.8 8.2-3.4 9-9Z"/></symbol>
+    <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="5" cy="7" r="2.5"/><circle cx="19" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.5 7h9m-10 2 4 7m7-7-4 7"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-5-1 2 2"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="i-storage" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.6 3.4 3 7.5 3s7.5-1.4 7.5-3V6m-15 6c0 1.6 3.4 3 7.5 3s7.5-1.4 7.5-3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11Z"/></symbol>
+    <symbol id="i-system" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.4 2.4 4.5-4.8"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 11a8.2 8.2 0 1 1 1.9 6.6M4 5v6h6m2-4v5l3 2"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <a class="skip-link" href="#main">Lewati ke konten</a>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg></span>memona</div>
+      <nav aria-label="Navigasi utama" class="side-nav">
+        <span class="nav-pill" aria-hidden="true"></span>
+        <button type="button" data-view="notes" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-notes"/></svg><span class="nav-text">Semua memori</span></button>
+        <button type="button" data-view="skills"><svg class="icon" aria-hidden="true"><use href="#i-skill"/></svg><span class="nav-text">Pustaka skill</span></button>
+        <button type="button" data-view="graph"><svg class="icon" aria-hidden="true"><use href="#i-graph"/></svg><span class="nav-text">Knowledge Graph</span></button>
+        <span class="unavailable"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="nav-text">Proyek</span></span>
+        <p class="nav-label">Sistem</p>
+        <span class="unavailable"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg><span class="nav-text">MCP Server</span></span>
+        <span class="unavailable"><svg class="icon" aria-hidden="true"><use href="#i-pulse"/></svg><span class="nav-text">Aktivitas</span></span>
+        <span class="unavailable"><svg class="icon" aria-hidden="true"><use href="#i-storage"/></svg><span class="nav-text">Penyimpanan</span></span>
+      </nav>
+      <div class="workspace-id"><span class="avatar" aria-hidden="true">M</span><div><strong>Ruang kerja</strong><span>Pratinjau admin</span></div></div>
+      <div class="editorial-actions"></div>
+    </aside>
+
+    <main id="main" class="workspace" tabindex="-1">
+      <header class="topbar">
+        <div class="brand mobile-brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg></span>memona</div>
+        <div class="crumb"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Ruang kerja</span><span class="crumb-separator">/</span><span id="breadcrumb">Memori</span></div>
+        <div class="top-actions">
+          <span class="demo-tag">Data contoh</span>
+          <div class="themes" role="group" aria-label="Tema">
+            <button type="button" data-theme-choice="system" aria-label="Tema sistem" title="Ikuti sistem"><svg class="icon" aria-hidden="true"><use href="#i-system"/></svg></button>
+            <button type="button" data-theme-choice="light" aria-label="Tema terang" title="Terang"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
+            <button type="button" data-theme-choice="dark" aria-label="Tema gelap" title="Gelap"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+          </div>
+          <button type="button" class="theme-cycle round quiet" id="cycle-theme" aria-label="Ubah tema"><svg class="icon" aria-hidden="true"><use href="#i-system"/></svg></button>
+        </div>
+      </header>
+
+      <div class="workspace-body">
+        <div class="page-heading">
+          <div><h1 id="page-title" tabindex="-1">Semua memori</h1><p id="page-summary">6 memori di 2 proyek</p></div>
+          <button type="button" class="primary new-note" id="open-editor"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Memori baru</span></button>
+        </div>
+
+        <section id="collection" aria-label="Jelajahi memori">
+          <div class="toolbar">
+            <label class="search">
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <span class="sr-only">Cari memori</span><input id="search" type="search" placeholder="Cari judul atau isi memori..." autocomplete="off">
+            </label>
+            <div class="project-picker">
+              <label for="project" class="sr-only">Proyek</label>
+              <svg class="icon folder-icon" aria-hidden="true"><use href="#i-folder"/></svg>
+              <select id="project"><option value="">Semua proyek</option><option>Atlas</option><option>Teras</option></select>
+              <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </div>
+          </div>
+          <div class="filters" role="group" aria-label="Jenis memori">
+            <button type="button" data-kind="" aria-pressed="true">Semua</button>
+            <button type="button" data-kind="Fakta" aria-pressed="false">Fakta</button>
+            <button type="button" data-kind="Keputusan" aria-pressed="false">Keputusan</button>
+            <button type="button" data-kind="Pengetahuan" aria-pressed="false">Pengetahuan</button>
+            <button type="button" data-kind="Skill" aria-pressed="false">Skill</button>
+            <button type="button" data-kind="Handoff" aria-pressed="false">Handoff</button>
+          </div>
+          <div class="columns">
+            <section class="results" aria-labelledby="results-title">
+              <div class="results-header"><h2 id="results-title">Daftar memori</h2><span id="result-count" class="muted" role="status">6 hasil</span></div>
+              <div id="note-list" class="note-list" aria-label="Hasil pencarian"></div>
+              <noscript><p>Aktifkan JavaScript untuk menjelajahi data contoh pada mockup ini.</p></noscript>
+            </section>
+            <article class="reader" id="reader" aria-labelledby="reader-title">
+              <button type="button" class="back-button quiet" id="back-to-list"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Kembali ke daftar</button>
+              <div id="reader-content">
+                <header class="reader-heading">
+                  <div class="reader-path"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span id="reader-project">Atlas</span><span aria-hidden="true">/</span><span id="reader-kind">Keputusan</span></div>
+                  <h2 id="reader-title" tabindex="-1">Aturan revisi memori</h2>
+                  <div id="reader-meta" class="reader-meta"></div>
+                </header>
+                <div class="reader-tabs" role="group" aria-label="Bagian detail memori">
+                  <span class="tab-pill" aria-hidden="true"></span>
+                  <button type="button" data-section="body" aria-pressed="true">Isi</button>
+                  <button type="button" data-section="history" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>Riwayat</button>
+                  <button type="button" data-section="relations" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-graph"/></svg>Relasi</button>
+                </div>
+                <div id="reader-panel" class="reader-panel"></div>
+              </div>
+              <p id="reader-empty" class="reader-empty" hidden>Tidak ada memori untuk ditampilkan.</p>
+            </article>
+            <aside class="context-panel" id="context-panel" aria-labelledby="context-title">
+              <div class="context-heading"><h2 id="context-title">Konstelasi</h2><span id="context-count" class="muted"></span></div>
+              <svg id="context-map" class="context-map" viewBox="0 0 280 196" role="img" aria-labelledby="context-map-title"><title id="context-map-title">Relasi memori</title><g id="context-map-body"></g></svg>
+              <div id="context-links" class="context-links"></div>
+              <h3>Jejak revisi</h3>
+              <ol id="context-history" class="context-history"></ol>
+            </aside>
+          </div>
+        </section>
+
+        <section id="graph-view" aria-label="Peta relasi memori" hidden>
+          <div class="graph-canvas">
+            <svg class="graph-image" viewBox="0 0 680 480" role="img" aria-labelledby="graph-title graph-desc">
+              <title id="graph-title">Peta enam memori contoh</title>
+              <desc id="graph-desc">Arsip keputusan, panduan publikasi, dan pedoman sumber terhubung dengan Aturan revisi memori.</desc>
+              <defs><pattern id="dots" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.15" fill="currentColor" opacity=".2"/></pattern></defs>
+              <rect width="680" height="480" fill="url(#dots)"/>
+              <path class="graph-wire" d="M172 144 326 229 437 127M326 229l147 114M172 144Q221 335 473 343M153 328l-51 74"/>
+              <circle class="graph-ring" cx="326" cy="229" r="29"/>
+              <g class="graph-nodes"><circle cx="172" cy="144" r="10"/><circle cx="326" cy="229" r="17"/><circle cx="437" cy="127" r="10"/><circle cx="473" cy="343" r="10"/><circle class="graph-teras" cx="153" cy="328" r="10"/><circle class="graph-teras" cx="102" cy="402" r="10"/></g>
+              <g class="graph-labels"><text x="172" y="118" text-anchor="middle">Panduan publikasi</text><text x="326" y="280" text-anchor="middle">Aturan revisi memori</text><text x="437" y="100" text-anchor="middle">Pedoman sumber</text><text x="473" y="379" text-anchor="middle">Arsip keputusan</text><text x="153" y="300" text-anchor="middle">Ringkasan Teras</text><text x="102" y="437" text-anchor="middle">Serah terima</text></g>
+            </svg>
+            <aside class="graph-inspector"><div class="reader-path"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Atlas / Keputusan</div><h2>Aturan revisi memori</h2><p>Tiga memori lain terhubung dengan catatan ini.</p><div id="graph-links"></div><button class="primary" type="button" data-open-note="revision">Buka memori<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></aside>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Navigasi ponsel">
+    <span class="nav-pill" aria-hidden="true"></span>
+    <button type="button" data-view="notes" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-notes"/></svg>Memori</button>
+    <button type="button" data-view="skills"><svg class="icon" aria-hidden="true"><use href="#i-skill"/></svg>Skill</button>
+    <button type="button" data-view="graph"><svg class="icon" aria-hidden="true"><use href="#i-graph"/></svg>Graf</button>
+    <button type="button" id="open-more" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg>Lainnya</button>
+  </nav>
+
+  <dialog id="more" aria-labelledby="more-title">
+    <div class="dialog-heading"><h2 id="more-title">Menu lainnya</h2><form method="dialog"><button class="round quiet" type="submit" aria-label="Tutup menu"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form></div>
+    <p>Proyek, MCP Server, Aktivitas, dan Penyimpanan tidak disimulasikan pada mockup ini.</p>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <div class="dialog-heading"><div><h2 id="editor-title">Memori baru</h2><p>Simulasi. Data hilang saat halaman dimuat ulang.</p></div><form method="dialog"><button class="round quiet" type="submit" aria-label="Tutup editor"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></form></div>
+    <form id="draft-form" class="draft-form">
+      <label>Judul<input name="title" required maxlength="100"></label>
+      <label>Isi memori<textarea name="body" rows="5" required maxlength="1000"></textarea></label>
+      <button class="primary" type="submit">Simpan simulasi</button>
+    </form>
+  </dialog>
+</body>
+</html>

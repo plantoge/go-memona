@@ -1,7 +1,6 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 import './style.css';
-import { startTheme } from './lib/theme';
+import './admin.css';
 
-startTheme();
 mount(App, { target: document.getElementById('app')! });

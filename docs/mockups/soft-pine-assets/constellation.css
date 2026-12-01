@@ -1,0 +1,57 @@
+/* Layout Rel + Konstelasi: rel ikon, daftar, pembaca, dan panel relasi. */
+.context-panel { display: none; }
+
+[data-layout='constellation'] .context-panel { display: block; min-width: 0; border-radius: 24px; padding: 20px; background: var(--paper); }
+[data-layout='constellation'] .context-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+[data-layout='constellation'] .context-heading h2 { font-size: 17px; font-weight: 750; }
+[data-layout='constellation'] .context-heading span { font-size: 13px; font-variant-numeric: tabular-nums; }
+[data-layout='constellation'] .context-map { display: block; width: 100%; max-width: 300px; margin: 8px auto 4px; }
+[data-layout='constellation'] .context-wire { stroke: var(--line); stroke-width: 1.5; }
+[data-layout='constellation'] .context-halo { fill: var(--accent-soft); }
+[data-layout='constellation'] .context-core { fill: var(--accent); }
+[data-layout='constellation'] .context-node { fill: var(--surface); stroke: var(--accent-ink); stroke-width: 2; }
+[data-layout='constellation'] .context-node.other-project { stroke: var(--highlight, var(--straw-ink)); }
+[data-layout='constellation'] .context-number { fill: var(--text); font-size: 12px; font-weight: 750; }
+[data-layout='constellation'] .context-links { display: grid; gap: 6px; }
+[data-layout='constellation'] .context-links .related { min-height: 44px; padding: 6px 10px; font-size: 14px; }
+[data-layout='constellation'] .context-index { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; }
+[data-layout='constellation'] .context-panel h3 { font-size: 14px; font-weight: 750; margin: 20px 0 6px; }
+[data-layout='constellation'] .context-history { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--hair); }
+[data-layout='constellation'] .context-history li { position: relative; padding: 4px 0 8px; font-size: 13px; }
+[data-layout='constellation'] .context-history li::before { position: absolute; left: -20px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); content: ''; }
+[data-layout='constellation'] .context-history li:first-child::before { box-shadow: inset 0 0 0 5px var(--accent-ink); }
+[data-layout='constellation'] .context-history strong, [data-layout='constellation'] .context-history span { display: block; }
+[data-layout='constellation'] .context-history span { color: var(--muted); }
+
+@media (min-width: 851px) {
+  :root[data-layout='constellation'] { --rail: 76px; --nav-pitch: 52px; }
+  [data-layout='constellation'] .sidebar { align-items: center; padding: 20px 10px 18px 16px; }
+  [data-layout='constellation'] .sidebar .brand { margin: 0 0 30px; font-size: 0; gap: 0; }
+  [data-layout='constellation'] .side-nav { width: 50px; }
+  [data-layout='constellation'] .side-nav :is(button, .unavailable) { justify-content: center; height: 48px; padding: 0; border-radius: 16px; }
+  [data-layout='constellation'] .side-nav .nav-pill { height: 48px; border-radius: 16px; }
+  [data-layout='constellation'] .nav-text { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%); }
+  [data-layout='constellation'] .side-nav .nav-label { height: 1px; margin: 12px 10px; padding: 0; overflow: hidden; background: var(--hair); font-size: 0; }
+  [data-layout='constellation'] .workspace-id { padding: 0; }
+  [data-layout='constellation'] .workspace-id div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-layout='constellation'] .columns { grid-template-columns: minmax(250px, .72fr) minmax(0, 1fr); align-items: start; }
+  [data-layout='constellation'] .context-panel { grid-column: 2; }
+  [data-layout='constellation'] .reader { padding: clamp(22px, 2.6vw, 34px); }
+}
+
+@media (min-width: 1280px) {
+  [data-layout='constellation'] .columns { grid-template-columns: clamp(260px, 23vw, 320px) minmax(0, 1fr) 272px; gap: 20px; }
+  [data-layout='constellation'] .context-panel { grid-column: 3; grid-row: 1; }
+  [data-layout='constellation'] :is(.reader, .context-panel) { position: sticky; top: 84px; }
+  [data-layout='constellation'] .results { grid-row: 1; }
+}
+
+@media (min-width: 641px) and (max-width: 850px) {
+  [data-layout='constellation'] .columns { align-items: start; }
+  [data-layout='constellation'] .context-panel { grid-column: 2; }
+}
+
+@media (max-width: 640px) {
+  [data-layout='constellation'] .context-panel { display: none; }
+  [data-layout='constellation'] .reading .context-panel { display: block; margin-top: 14px; padding: 17px; }
+}

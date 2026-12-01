@@ -1,0 +1,79 @@
+/* Padanan terang FZADP: lembayung. Preset Neon sendiri hanya untuk tema gelap. */
+:root[data-preset='neon-dark-purple-pink'] {
+  --bg: #f3f3f8;
+  --surface: #fcfcfe;
+  --paper: #f3f3f8;
+  --surface-2: #e7e7ee;
+  --text: #212128;
+  --muted: #585762;
+  --line: #83828b;
+  --hair: #dddce7;
+  --accent: #5b5aa7;
+  --accent-ink: #504e98;
+  --accent-soft: #dddff9;
+  --on-accent: #fff;
+  --success: #1f743b;
+  --straw: #f2e5cf;
+  --straw-ink: #775011;
+  --mist-a: #e0e2fb;
+  --mist-b: #f2e1d1;
+  --glass-alpha: 90%;
+  --lift: 0 18px 40px -23px #342b5759;
+  --focus-ring: var(--accent-ink);
+  --highlight: var(--accent-ink);
+  --metadata: var(--muted);
+}
+
+:root[data-preset='neon-dark-purple-pink'][data-theme='dark'] {
+  --bg: #100d19;
+  --surface: #1c172b;
+  --surface-2: #251d38;
+  --paper: var(--surface-2);
+  --text: #ede9fe;
+  --muted: #a69db9;
+  --metadata: #9187a5;
+  --line: #75658e;
+  --hair: #352c48;
+  --accent: #a78bfa;
+  --primary-hover: #c4b5fd;
+  --primary-active: #8b5cf6;
+  --accent-ink: var(--accent);
+  --accent-soft: #2f2748;
+  --on-accent: #100d19;
+  --highlight: #f472b6;
+  --highlight-hover: #f9a8d4;
+  --focus-ring: #c084fc;
+  --success: #34d399;
+  --straw: color-mix(in srgb, var(--highlight) 12%, var(--surface));
+  --straw-ink: var(--highlight-hover);
+  --mist-a: #31294a;
+  --mist-b: #301b2f;
+  --glass-alpha: 92%;
+  --lift: 0 8px 32px rgb(0 0 0 / .25);
+  --gradient-primary: linear-gradient(135deg, var(--accent), var(--highlight));
+  --gradient-hover: linear-gradient(135deg, var(--primary-hover), var(--highlight-hover));
+  --glow-primary: 0 0 20px rgb(167 139 250 / .15);
+}
+
+[data-preset='neon-dark-purple-pink'] :focus-visible { outline-color: var(--focus-ring); }
+[data-preset='neon-dark-purple-pink'] :is(input, select, textarea):focus { box-shadow: 0 0 0 2px var(--focus-ring); }
+[data-preset='neon-dark-purple-pink'] :is(.note-meta, .reader-meta, .results-header span) { color: var(--metadata); }
+[data-preset='neon-dark-purple-pink'] .note-row[aria-current] .note-meta { color: var(--muted); }
+[data-preset='neon-dark-purple-pink'] .graph-teras { fill: var(--highlight); }
+
+[data-preset='neon-dark-purple-pink'][data-theme='dark'] .primary {
+  background: var(--gradient-primary);
+  box-shadow: var(--glow-primary);
+}
+[data-preset='neon-dark-purple-pink'][data-theme='dark'] .primary:hover { background: var(--gradient-hover); }
+[data-preset='neon-dark-purple-pink'][data-theme='dark'] .primary:active { background: var(--primary-active); }
+[data-preset='neon-dark-purple-pink'][data-theme='dark'] :is(.reader-panel, .graph-inspector) .related .icon:last-child { color: var(--highlight); }
+[data-preset='neon-dark-purple-pink'][data-theme='dark'] :is(dialog, .graph-inspector) { background: var(--surface-2); }
+
+@supports (appearance: base-select) {
+  [data-preset='neon-dark-purple-pink'][data-theme='dark'] .project-picker select::picker(select) { background: var(--surface-2); }
+}
+@media (forced-colors: active) {
+  [data-preset='neon-dark-purple-pink'] :is(button, input, textarea, select):focus-visible { outline-color: Highlight; }
+  [data-preset='neon-dark-purple-pink'] :is(input, select, textarea):focus { outline: 2px solid Highlight; }
+}

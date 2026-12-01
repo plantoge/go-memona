@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { View } from '../types';
 
-  let { name }: { name: View | 'panel' | 'chevron' | 'logout' | 'sun' | 'moon' | 'plus' | 'copy' | 'close' | 'refresh' | 'server' | 'key' | 'edit' | 'trash' | 'zoom-in' | 'zoom-out' | 'search' | 'filter' | 'pause' | 'play' | 'fit' | 'expand' } = $props();
+  let { name }: { name: View | 'panel' | 'chevron' | 'logout' | 'sun' | 'moon' | 'system' | 'plus' | 'copy' | 'close' | 'refresh' | 'server' | 'key' | 'edit' | 'trash' | 'zoom-in' | 'zoom-out' | 'search' | 'filter' | 'pause' | 'play' | 'fit' | 'expand' | 'mark' | 'arrow' | 'back' | 'history' | 'more' | 'verified' } = $props();
 </script>
 
 <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -11,8 +11,10 @@
     <path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
   {:else if name === 'skills'}
     <path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z" />
-  {:else if name === 'keys' || name === 'server' || name === 'storage'}
+  {:else if name === 'keys' || name === 'server'}
     <rect x="3" y="3" width="18" height="7" rx="2" /><rect x="3" y="14" width="18" height="7" rx="2" /><path d="M7 6.5h.01M7 17.5h.01M16 6.5h2M16 17.5h2" />
+  {:else if name === 'storage'}
+    <ellipse cx="12" cy="6" rx="7.5" ry="3" /><path d="M4.5 6v12c0 1.6 3.4 3 7.5 3s7.5-1.4 7.5-3V6m-15 6c0 1.6 3.4 3 7.5 3s7.5-1.4 7.5-3" />
   {:else if name === 'key'}
     <circle cx="8" cy="8" r="5" /><path d="m11.5 11.5 9 9M16 16l3-3M19 19l2-2" />
   {:else if name === 'graph'}
@@ -35,6 +37,15 @@
     <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16M5.5 8h1M5.5 12h1" />
   {:else if name === 'chevron'}
     <path d="m14 7-5 5 5 5" />
+  {:else if name === 'mark'}
+    <path d="M4.7 16.8C4.7 12 7.3 7 11 5.6c1.7 4 .5 8.9-3 11.8M10.2 17.2C12 11.7 15 8.7 19.4 8.4c.4 5-3.3 9-7.9 9.5M5 19h12" />
+  {:else if name === 'system'}
+    <rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" />
+  {:else if name === 'arrow'}<path d="M4 12h15m-6-6 6 6-6 6" />
+  {:else if name === 'back'}<path d="M20 12H5m6-6-6 6 6 6" />
+  {:else if name === 'history'}<path d="M4 11a8.2 8.2 0 1 1 1.9 6.6M4 5v6h6m2-4v5l3 2" />
+  {:else if name === 'more'}<circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" />
+  {:else if name === 'verified'}<circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" />
   {:else if name === 'sun'}
     <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
   {:else if name === 'moon'}

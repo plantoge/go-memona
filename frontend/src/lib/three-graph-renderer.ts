@@ -38,6 +38,10 @@ const palettes = {
   light: { background: '#f6f3ec', node: ['#528b89', '#7289a2', '#a58d61', '#8c7b9d', '#79926e'], selected: '#245f64', edge: '#a0aaa7', supersedes: '#c78045' },
   dark: { background: '#1c2225', node: ['#79aaa5', '#8c9fb6', '#b9a379', '#aa94b7', '#97ae8c'], selected: '#c2e6df', edge: '#687d80', supersedes: '#d89a62' }
 };
+const adminPalettes: typeof palettes = {
+  light: { background: '#fcfcfe', node: ['#5b5aa7', '#7966a7', '#a16a34', '#427561', '#506487'], selected: '#504e98', edge: '#83828b', supersedes: '#975821' },
+  dark: { background: '#1c172b', node: ['#a78bfa', '#f472b6', '#c6aa7c', '#83bda9', '#91a3d8'], selected: '#ede9fe', edge: '#75658e', supersedes: '#d89a62' },
+};
 const finite = (...values: number[]) => values.every(Number.isFinite);
 function kindIndex(kind: string) {
   let hash = 0;
@@ -57,7 +61,8 @@ function alpha(color: string, opacity: number) {
  * stops that loop; we also disable interactions while hidden/manually paused.
  * Parent labels use a coalesced event-driven RAF, never a second continuous loop.
  */
-export function createThreeGraph(host: HTMLElement, callbacks: GraphCallbacks): ThreeGraphController {
+export function createThreeGraph(host: HTMLElement, callbacks: GraphCallbacks, softNeon = false): ThreeGraphController {
+  const colors = softNeon ? adminPalettes : palettes;
   const mount = document.createElement('div');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
@@ -145,7 +150,7 @@ export function createThreeGraph(host: HTMLElement, callbacks: GraphCallbacks): 
   }
   function applyColors() {
     if (!graph) return;
-    const palette = dark ? palettes.dark : palettes.light;
+    const palette = dark ? colors.dark : colors.light;
     const active = hovered || selected;
     const neighbors = new Set(active ? [active] : []);
     for (const link of links) {

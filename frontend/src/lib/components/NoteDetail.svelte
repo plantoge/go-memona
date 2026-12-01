@@ -1,12 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { date, kindLabels, statusLabel, type NoteDetail, type ConnectionInput } from '../types';
+  import { date, shortDate, kindLabels, statusLabel, type Note, type NoteDetail, type ConnectionInput } from '../types';
   import { connectionInput } from '../connections';
   import NoteEditor from './NoteEditor.svelte';
   import { compareNoteLines, type NoteInput } from '../note-editor';
   import { compareRevisionMetadata } from '../revision-metadata';
-  let { detail, loading, saving, error, contentFirst = false, onclose, onchange, onopen, onsaveconnections, onsavecontent = undefined, onduplicates, onhistory, onrestoreskill }: {
+  import { relationGroups, constellation } from '../constellation';
+  import Icon from './Icon.svelte';
+  import Constellation from './Constellation.svelte';
+  let { detail, loading, saving, error, contentFirst = false, embedded = false, narrow = false, recent = [], onclose, onretry, onchange, onopen, onsaveconnections, onsavecontent = undefined, onduplicates, onhistory, onrestoreskill }: {
     detail: NoteDetail | null; loading: boolean; saving: boolean; error: string; contentFirst?: boolean;
+    embedded?: boolean; narrow?: boolean; recent?: Note[]; onretry?: () => void;
     onclose: () => void; onchange: (action: 'archive' | 'restore' | 'publish') => void;
     onopen: (id: string) => void; onsaveconnections: (input: ConnectionInput) => Promise<boolean>;
     onsavecontent?: (input: NoteInput) => Promise<boolean>;
@@ -14,13 +18,17 @@
     onhistory?: (before: number) => Promise<void>;
     onrestoreskill?: (revision: number) => Promise<void>;
   } = $props();
-  let dialog: HTMLDialogElement;
-  let heading: HTMLHeadingElement;
+  let dialog = $state<HTMLDialogElement>();
+  let heading = $state<HTMLHeadingElement>();
   let errorBox = $state<HTMLParagraphElement>();
   let formErrorBox = $state<HTMLParagraphElement>();
   let editing = $state(false), summaryFlag = $state(false), related = $state(''), replaces = $state(''), formError = $state('');
   let editorID = $state('');
   let editingContent = $state(false);
+  const busy = $derived(saving || loading);
+  let section = $state<'body' | 'history' | 'relations' | 'management'>('body');
+  let relationButton = $state<HTMLButtonElement>();
+  const sections = [{ id: 'body', label: 'Isi' }, { id: 'history', label: 'Riwayat', icon: 'history' }, { id: 'relations', label: 'Relasi', icon: 'graph' }] as const;
   let fromRevision = $state(0), toRevision = $state(0);
   const comparison = $derived.by(() => {
     const before = detail?.history?.find(note => note.revision === Number(fromRevision));
@@ -30,8 +38,13 @@
   $effect(() => {
     if (detail?.note && editorID !== detail.note.id) {
       editorID = detail.note.id; editing = false; editingContent = false;
-      toRevision = detail.note.revision;
-      fromRevision = Math.max(1, detail.note.revision - 1);
+      section = 'body';
+    }
+  });
+  $effect(() => {
+    if (detail?.note) {
+      toRevision = detail.history?.[0]?.revision ?? detail.note.revision;
+      fromRevision = detail.history?.[1]?.revision ?? toRevision;
     }
   });
   async function saveContent(input: NoteInput): Promise<boolean> {
@@ -40,7 +53,7 @@
     if (saved) editingContent = false;
     return saved;
   }
-  $effect(() => { if (detail && !loading) heading?.focus(); });
+  $effect(() => { if (!embedded && detail && !loading) heading?.focus(); });
   $effect(() => { if (formError) formErrorBox?.focus(); });
   $effect(() => { if (error) errorBox?.focus(); });
   function editConnections() {
@@ -58,25 +71,22 @@
       if (await onsaveconnections(input)) editing = false;
     } catch (e) { formError = e instanceof Error ? e.message : 'Relasi tidak valid.'; }
   }
-  onMount(() => { dialog.showModal(); });
+  function showRelations() {
+    section = 'relations';
+    relationButton?.focus();
+  }
+  onMount(() => { if (!embedded) dialog?.showModal(); });
 </script>
 
-<dialog bind:this={dialog!} aria-labelledby="detail-title" onclose={onclose} oncancel={(event) => { if (saving) event.preventDefault(); }}>
-  <div class="dialog-top"><span class="eyebrow">DETAIL MEMORI</span><button type="button" class="secondary" disabled={saving} onclick={() => dialog.close()}>Tutup</button></div>
-  <h2 id="detail-title" tabindex="-1" bind:this={heading!}>{detail?.note.title || 'Detail memori'}</h2>
-  <p id="detail-status" role="status">{loading ? 'Memuat detail…' : saving ? 'Menyimpan perubahan…' : detail ? `Revisi ${detail.note.revision} dimuat.` : 'Detail gagal dimuat.'}</p>
-  {#if error}<p id="detail-error" role="alert" tabindex="-1" bind:this={errorBox}>{error}</p>{/if}
-  {#if detail && !loading}
-    {@const note = detail.note}
+{#snippet notices(note: Note)}
     {#if note.is_project_summary}<p class="badge">Ringkasan proyek · diprioritaskan dalam konteks</p>{/if}
     {#if note.needs_review}<p class="inline-error" role="status">Perlu ditinjau: penulis menandai keraguan atau review yang belum selesai. Jangan anggap status terverifikasi sebagai penyelesaian keraguan ini.</p>{/if}
     {#if note.verified_at}<p class="hint">Waktu verifikasi yang dinyatakan penulis: {date(note.verified_at)}. Bukan pemeriksaan otomatis.</p>{/if}
     {#if note.is_testing}<p class="badge">Testing / sintetis · tidak dimasukkan ke context default</p>{/if}
-    {#if note.connections?.superseded_by.length}<p class="inline-error" role="status">Catatan ini sudah digantikan. Lihat penggantinya di bawah; catatan ini tidak dimasukkan ke get_context.</p>{/if}
-    {#if contentFirst}<article class="prose" aria-label="Isi memori">
-      <!-- Same authenticated goldmark safe-mode output as the standard detail. -->
-      {#if detail.html.trim()}{@html detail.html}{:else}<p>Memori ini belum memiliki isi.</p>{/if}
-    </article>{/if}
+    {#if note.connections?.superseded_by?.length}<p class="inline-error" role="status">Catatan ini sudah digantikan. Lihat penggantinya di bagian relasi; catatan ini tidak dimasukkan ke get_context.</p>{/if}
+{/snippet}
+
+{#snippet metadata(note: Note)}
     <dl class="metadata">
       {#each Object.entries({ ID: note.id, Proyek: note.project, Jenis: kindLabels[note.kind] || note.kind, [note.kind === 'skill' ? 'Publikasi skill' : 'Verifikasi']: statusLabel(note.status), Pengarsipan: note.archived ? 'Diarsipkan' : 'Tidak diarsipkan', Sumber: note.source, Penulis: note.author, Revisi: note.revision, Dibuat: date(note.created_at), Diperbarui: date(note.updated_at) }) as [label, value]}
         <div><dt>{label}</dt><dd>{value || '—'}</dd></div>
@@ -84,25 +94,31 @@
     </dl>
     {#if note.status === 'verified'}<p class="hint">Terverifikasi berarti sumber dicatat oleh penulis; bukan jaminan pemeriksaan otomatis oleh Memona.</p>{/if}
     <div class="actions">
-      {#if onsavecontent && !note.archived && !editingContent}<button type="button" class="secondary" disabled={saving || editing} onclick={() => { editingContent = true; }}>Edit isi memori</button>{/if}
-      {#if !note.archived && note.kind === 'skill' && note.status === 'draft'}<button type="button" class="primary" disabled={saving} onclick={() => onchange('publish')}>Terbitkan sebagai skill</button>{/if}
-      {#if note.archived}<button type="button" class="secondary" disabled={saving} onclick={() => onchange('restore')}>Pulihkan dari arsip</button>
-      {:else}<button type="button" class="danger" disabled={saving} onclick={() => onchange('archive')}>Arsipkan memori</button>{/if}
+      {#if onsavecontent && !note.archived && !editingContent}<button type="button" class="secondary" disabled={busy || editing} onclick={() => { editingContent = true; }}>Edit isi memori</button>{/if}
+      {#if !note.archived && note.kind === 'skill' && note.status === 'draft'}<button type="button" class="primary" disabled={busy} onclick={() => onchange('publish')}>Terbitkan sebagai skill</button>{/if}
+      {#if note.archived}<button type="button" class="secondary" disabled={busy} onclick={() => onchange('restore')}>Pulihkan dari arsip</button>
+      {:else}<button type="button" class="danger" disabled={busy} onclick={() => onchange('archive')}>Arsipkan memori</button>{/if}
     </div>
     {#if editingContent && onsavecontent}
-      {#key note.id}<NoteEditor {note} {saving} {onduplicates} onsubmit={saveContent} oncancel={() => { editingContent = false; }} />{/key}
+      {#key note.id}<NoteEditor {note} saving={busy} {onduplicates} onsubmit={saveContent} oncancel={() => { editingContent = false; }} />{/key}
     {/if}
     {#if note.skill_metadata}<section aria-label="Metadata skill"><h3>Metadata skill</h3><dl class="metadata">{#each Object.entries({ Pemicu: note.skill_metadata.trigger, Versi: note.skill_metadata.version, Kompatibilitas: (note.skill_metadata.compatibility || []).join(', '), 'Bukti pengujian': note.skill_metadata.test_evidence }) as [label, value]}<div><dt>{label}</dt><dd>{value || '—'}</dd></div>{/each}</dl><p class="hint">Pernyataan penulis, bukan pemeriksaan otomatis Memona.</p></section>{/if}
-    {#if !contentFirst}<article class="prose" aria-label="Isi memori">
-      <!-- Only Go goldmark's safe-mode Markdown response from our authenticated same-origin API. Never raw note.content. -->
-      {#if detail.html.trim()}{@html detail.html}{:else}<p>Memori ini belum memiliki isi.</p>{/if}
-    </article>{/if}
+{/snippet}
+
+{#snippet article(html: string)}
+  <article class="prose" aria-label="Isi memori">
+    <!-- Only Go goldmark's safe-mode Markdown response from our authenticated same-origin API. Never raw note.content. -->
+    {#if html.trim()}{@html html}{:else}<p>Memori ini belum memiliki isi.</p>{/if}
+  </article>
+{/snippet}
+
+{#snippet relations(note: Note)}
     <section class="note-connections" aria-labelledby="connections-title">
-      <div class="section-heading"><h3 id="connections-title">Hubungan catatan</h3>{#if !note.archived && !editing}<button type="button" class="secondary" disabled={saving || editingContent} onclick={editConnections}>Atur ringkasan & relasi</button>{/if}</div>
+      <div class="section-heading"><h3 id="connections-title">Hubungan catatan</h3>{#if !note.archived && !editing}<button type="button" class="secondary" disabled={busy || editingContent} onclick={editConnections}>Atur ringkasan & relasi</button>{/if}</div>
       {#if note.connections}
-        {#each [{ label: 'Terkait dengan', items: note.connections.related_to }, { label: 'Menggantikan', items: note.connections.supersedes }, { label: 'Dirujuk oleh', items: note.connections.referenced_by }, { label: 'Digantikan oleh', items: note.connections.superseded_by }] as group}
+        {#each relationGroups(note.connections) as group}
           <h4>{group.label}</h4>
-          <ul class="relation-list">{#each group.items as ref (ref.id)}<li><button type="button" class="note-link" disabled={saving} onclick={() => onopen(ref.id)}>{ref.title}{ref.archived ? ' (diarsipkan)' : ''}</button><code>{ref.id}</code></li>{:else}<li class="muted">Tidak ada.</li>{/each}</ul>
+          <ul class="relation-list">{#each group.items as ref (ref.id)}<li><button type="button" class="note-link" disabled={busy} onclick={() => onopen(ref.id)}>{ref.title}{ref.archived ? ' (diarsipkan)' : ''}{#if embedded}<Icon name="arrow" />{/if}</button><code>{ref.id}</code></li>{:else}<li class="muted">Tidak ada.</li>{/each}</ul>
         {/each}
         {#if note.connections.truncated}<p class="hint">Maksimal 20 referensi per jenis ditampilkan. Hasil terpotong.</p>{/if}
       {/if}
@@ -118,11 +134,15 @@
         </form>
       {/if}
     </section>
+{/snippet}
+
+{#snippet history(current: NoteDetail)}
+    {@const note = current.note}
     <details><summary>Bandingkan isi & metadata revisi</summary>
       <p class="hint">Perbandingan revisi pada halaman yang dimuat, berdasarkan posisi baris. Maksimal 200 baris / 20000 karakter per sisi. Pilih ulang revisi setelah berpindah halaman.</p>
       <div class="revision-selectors">
-        <label>Dari revisi <select bind:value={fromRevision}>{#each detail.history || [] as revision}<option value={revision.revision}>Revisi {revision.revision}</option>{/each}</select></label>
-        <label>Ke revisi <select bind:value={toRevision}>{#each detail.history || [] as revision}<option value={revision.revision}>Revisi {revision.revision}</option>{/each}</select></label>
+        <label>Dari revisi <select bind:value={fromRevision}>{#each current.history || [] as revision}<option value={revision.revision}>Revisi {revision.revision}</option>{/each}</select></label>
+        <label>Ke revisi <select bind:value={toRevision}>{#each current.history || [] as revision}<option value={revision.revision}>Revisi {revision.revision}</option>{/each}</select></label>
       </div>
       {#if comparison}
         <h4>Perubahan metadata</h4>
@@ -139,15 +159,78 @@
         </div>
       {:else}<p class="empty-state">Pilih dua revisi untuk dibandingkan.</p>{/if}
     </details>
-    <details><summary>Riwayat revisi</summary><div class="stack">
-      {#if onhistory}<div class="actions"><button type="button" class="secondary" disabled={saving} onclick={() => onhistory?.(0)}>Revisi terbaru</button><button type="button" class="secondary" disabled={saving || !detail.history_next_before} onclick={() => onhistory?.(detail!.history_next_before!)}>Revisi lebih lama</button></div><p class="hint">Maksimal 20 revisi per halaman; halaman sebelumnya diganti, bukan dikumpulkan.</p>{/if}
-      {#each detail.history || [] as revision (revision.revision)}
+    <details open={embedded}><summary>Riwayat revisi</summary><div class="stack">
+      {#if onhistory}<div class="actions"><button type="button" class="secondary" disabled={saving} onclick={() => onhistory?.(0)}>Revisi terbaru</button><button type="button" class="secondary" disabled={saving || !current.history_next_before} onclick={() => onhistory?.(current.history_next_before!)}>Revisi lebih lama</button></div><p class="hint">Maksimal 20 revisi per halaman; halaman sebelumnya diganti, bukan dikumpulkan.</p>{/if}
+      {#each current.history || [] as revision (revision.revision)}
         {#if onrestoreskill && note.kind === 'skill' && !note.archived && revision.revision !== note.revision}<button type="button" class="secondary" disabled={saving} onclick={() => onrestoreskill?.(revision.revision)}>Salin isi revisi {revision.revision} ke draf baru</button>{/if}
         <article class="history-item"><h3>Revisi {revision.revision} · {revision.title}</h3><p class="muted">{revision.author} · {date(revision.updated_at)}</p><p class="hint">Status: {statusLabel(revision.status)} · Testing: {revision.is_testing ? 'Ya' : 'Tidak'} · Ringkasan: {revision.is_project_summary ? 'Ya' : 'Tidak'} · Terkait: {(revision.related_to || []).join(', ') || '—'} · Menggantikan: {(revision.supersedes || []).join(', ') || '—'}</p><pre class="history-content">{revision.content || '(Tanpa isi)'}</pre></article>
       {:else}<p class="empty-state">Belum ada riwayat revisi.</p>{/each}
     </div></details>
-  {/if}
-</dialog>
+{/snippet}
+
+{#snippet headingStatus()}
+  <p id="detail-status" class:sr-only={embedded} role="status">{loading ? 'Memuat detail…' : saving ? 'Menyimpan perubahan…' : detail ? `Revisi ${detail.note.revision} dimuat.` : 'Detail gagal dimuat.'}</p>
+  {#if error}<p id="detail-error" role="alert" tabindex="-1" bind:this={errorBox}>{error}</p>{/if}
+{/snippet}
+
+{#if embedded}
+  <section class="note-reader" aria-labelledby="detail-title">
+    {#if narrow}<div class="reader-mobile-actions">
+      <button type="button" class="reader-back" disabled={saving} onclick={onclose}><Icon name="back" /> Kembali ke daftar</button>
+      {#if detail}<button type="button" class="reader-actions-toggle" aria-label="Metadata & tindakan" title="Metadata & tindakan" aria-pressed={section === 'management'} aria-controls="reader-content" disabled={busy} onclick={() => { section = section === 'management' ? 'body' : 'management'; }}><Icon name="more" /></button>{/if}
+    </div>{/if}
+    {#if detail}
+      {@const note = detail.note}
+      <div class="reader-crumb"><Icon name="projects" /> <span>{note.project}</span><span aria-hidden="true">/</span><span>{kindLabels[note.kind] || note.kind}</span></div>
+    {/if}
+    <h2 id="detail-title" tabindex="-1">{detail?.note.title || (loading ? 'Memuat memori…' : 'Detail memori')}</h2>
+    {@render headingStatus()}
+    {#if onretry && !detail && !loading}<button type="button" class="secondary" onclick={onretry}>Coba lagi</button>{/if}
+    {#if detail}
+      {@const note = detail.note}
+      {@const related = constellation(note.connections).nodes[0]?.ref}
+      <p class="reader-meta"><span class:verified={note.status === 'verified'}>{#if note.status === 'verified'}<Icon name="verified" />{/if}{statusLabel(note.status)}</span><span>Revisi {note.revision}</span><time datetime={note.updated_at}>{shortDate(note.updated_at)}</time>{#if note.archived}<span>Diarsipkan</span>{/if}</p>
+      <div class="reader-sections" role="group" aria-label="Bagian memori">
+        {#each sections as item (item.id)}
+          {#if item.id === 'relations'}
+            <button type="button" bind:this={relationButton!} aria-pressed={section === item.id} aria-controls="reader-content" disabled={saving} onclick={() => { section = item.id; }}><Icon name={item.icon} />{item.label}</button>
+          {:else}
+            <button type="button" aria-pressed={section === item.id} aria-controls="reader-content" disabled={saving} onclick={() => { section = item.id; }}>{#if item.id === 'history'}<Icon name={item.icon} />{/if}{item.label}</button>
+          {/if}
+        {/each}
+      </div>
+      <div id="reader-content">
+        {#if section === 'body'}
+          {@render notices(note)}
+          {@render article(detail.html)}
+          {#if related}<div class="reader-crosslink"><p>Baca juga</p><button type="button" class="reader-link" disabled={busy} onclick={() => onopen(related.id)}><Icon name={related.kind === 'skill' ? 'skills' : 'notes'} /><span>{related.title || 'Tanpa judul'}</span><Icon name="arrow" /></button></div>{/if}
+          {#if !narrow}<details class="reader-management"><summary>Metadata & tindakan</summary>{@render metadata(note)}</details>{/if}
+        {:else if section === 'history'}
+          {@render history(detail)}
+        {:else if section === 'management'}
+          <div class="reader-management"><h3>Metadata & tindakan</h3>{@render metadata(note)}</div>
+        {:else}
+          {@render relations(note)}
+        {/if}
+      </div>
+    {/if}
+  </section>
+  {#if detail}<Constellation note={detail.note} {recent} disabled={busy} {onopen} onrelations={showRelations} />{/if}
+{:else}
+  <dialog bind:this={dialog!} aria-labelledby="detail-title" onclose={onclose} oncancel={(event) => { if (saving) event.preventDefault(); }}>
+    <div class="dialog-top"><span class="eyebrow">DETAIL MEMORI</span><button type="button" class="secondary" disabled={saving} onclick={() => dialog?.close()}>Tutup</button></div>
+    <h2 id="detail-title" tabindex="-1" bind:this={heading!}>{detail?.note.title || 'Detail memori'}</h2>
+    {@render headingStatus()}
+    {#if detail && !loading}
+      {@render notices(detail.note)}
+      {#if contentFirst}{@render article(detail.html)}{/if}
+      {@render metadata(detail.note)}
+      {#if !contentFirst}{@render article(detail.html)}{/if}
+      {@render relations(detail.note)}
+      {@render history(detail)}
+    {/if}
+  </dialog>
+{/if}
 
 <style>
   .revision-selectors { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }

@@ -26,7 +26,7 @@
           onSelect: onselect, onOpen: onopen, onHover: id => { hovered = id; },
           onLabels: next => { projected = next; },
           onFailure: () => { failed = true; },
-        });
+        }, document.documentElement.dataset.dashboard === 'admin');
         if (closed) { scene.dispose(); return; }
         controller = scene;
         reduced(); scene.setPaused(paused || hidden);

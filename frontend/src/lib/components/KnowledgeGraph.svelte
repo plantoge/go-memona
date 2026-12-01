@@ -213,7 +213,7 @@
   .graph-controls .tool-button[aria-pressed="true"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .control-divider { width:1px; height:18px; margin:0 3px; background:var(--line); }
   .legend { position:absolute; left:16px; bottom:30px; display:flex; align-items:center; flex-wrap:wrap; gap:12px; max-width:calc(100% - 230px); color:var(--muted); font-size:.62rem; pointer-events:none; }
-  .legend span { display:flex; align-items:center; gap:5px; }.legend i { width:14px; border-top:2px solid #568b9d; }.legend .supersedes { border-top:2px solid #c88745; }
+  .legend span { display:flex; align-items:center; gap:5px; }.legend i { width:14px; border-top:2px solid var(--graph-edge, #568b9d); }.legend .supersedes { border-top:2px solid var(--graph-supersedes, #c88745); }
   @media(max-width:1000px) { .toolbar { max-width:none; flex-basis:100%; }.graph-frame { height:clamp(380px, 65dvh, 820px); min-height:380px; } }
   @media(max-width:520px) {
     .knowledge { gap:10px; }.graph-header { gap:10px; }.heading { width:100%; justify-content:space-between; gap:8px; }h2 { font-size:.95rem; }.counts { font-size:.72rem; gap:3px; white-space:normal; }.counts > span { margin:0 1px; }

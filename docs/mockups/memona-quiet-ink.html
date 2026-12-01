@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memona — Mockup tema Quiet Ink</title>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('theme') === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.view = q.get('view') || 'notes';
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F3F4F1; --surface: #FFFFFF; --surface-2: #E9EBE6;
+  --text: #23252A; --muted: #5C5F66;
+  --accent: #165E83; --on-accent: #FFFFFF; --accent-soft: #D8E2E4;
+  --danger: #B3262E; --success: #1E6B45; --control-line: #8A8D93;
+  --hair: rgb(35 37 42 / .08);
+  --mist-a: #CFE0E6; --mist-b: #DCE5D6;
+  --glass-reguler: rgb(255 255 255 / .78); --glass-tebal: rgb(255 255 255 / .90);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / .6), inset 0 0 0 1px rgb(20 24 30 / .06);
+  --lift: 0 16px 40px -16px rgb(20 24 30 / .22);
+  --tag-a: #DCE7EC; --tag-a-ink: #1D4F6A;
+  --tag-b: #E1E8DC; --tag-b-ink: #35553B;
+  --tag-c: #EDE6DA; --tag-c-ink: #6A4E26;
+  --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  font-family: "Hanken Grotesk", system-ui, sans-serif;
+  font-size: 16px; line-height: 1.55; color: var(--text); background: var(--bg);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121417; --surface: #1B1E22; --surface-2: #24282D;
+  --text: #ECEDEA; --muted: #A2A6AC;
+  --accent: #8CC7E0; --on-accent: #0E1A22; --accent-soft: #263137;
+  --danger: #F08A8F; --success: #7CC28E; --control-line: #6E737A;
+  --hair: rgb(255 255 255 / .07);
+  --mist-a: #16303A; --mist-b: #1E2A22;
+  --glass-reguler: rgb(27 30 34 / .84); --glass-tebal: rgb(27 30 34 / .92);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / .06), inset 0 0 0 1px rgb(255 255 255 / .06);
+  --lift: 0 16px 40px -20px rgb(0 0 0 / .5);
+  --tag-a: #213139; --tag-a-ink: #A9D3E6;
+  --tag-b: #232E25; --tag-b-ink: #A8CFAE;
+  --tag-c: #302A21; --tag-c-ink: #DCC49C;
+  line-height: 1.6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-weight: 400; -webkit-font-smoothing: antialiased; }
+[data-theme="dark"] body { font-weight: 400; }
+::selection { background: var(--accent-soft); color: var(--text); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+.tnum { font-variant-numeric: tabular-nums; }
+svg.i { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Lapisan suasana */
+.mist { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.mist span { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .9; }
+.mist span:nth-child(1) { width: 620px; height: 520px; left: -160px; top: -180px; background: var(--mist-a); }
+.mist span:nth-child(2) { width: 560px; height: 480px; right: -140px; bottom: -200px; background: var(--mist-b); }
+
+/* Kerangka */
+.app { position: relative; z-index: 1; display: grid; grid-template-columns: 252px 1fr; height: 100vh; }
+.sidebar { display: flex; flex-direction: column; padding: 28px 16px 20px 20px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 12px; margin-bottom: 36px; font-weight: 700; font-size: 20px; letter-spacing: -.02em; }
+.mark { width: 30px; height: 30px; border-radius: 10px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+.mark svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.nav { position: relative; display: grid; gap: 4px; }
+.nav .pill { position: absolute; left: 0; right: 0; height: 44px; border-radius: 14px; background: var(--accent-soft); transition: transform 320ms var(--ease-in-out); }
+.nav button { position: relative; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-radius: 14px; color: var(--muted); font-weight: 500; font-size: 15px; text-align: left; }
+.nav button[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.nav-gap { height: 20px; }
+.nav-label { font-size: 13px; color: var(--muted); padding: 0 14px 6px; }
+.sidebar-foot { margin-top: auto; display: grid; gap: 14px; }
+.seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 999px; background: var(--surface-2); }
+.seg button { position: relative; z-index: 1; height: 34px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted); padding: 0 12px; white-space: nowrap; }
+.seg button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.seg .knob { position: absolute; top: 4px; bottom: 4px; border-radius: 999px; background: var(--surface); box-shadow: 0 1px 3px rgb(20 24 30 / .12); }
+[data-theme="dark"] .seg .knob { background: #33383F; box-shadow: none; }
+.user { display: flex; align-items: center; gap: 10px; padding: 6px 8px; font-size: 14px; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; font-weight: 600; font-size: 13px; color: var(--muted); }
+.user .muted { font-size: 13px; }
+.muted { color: var(--muted); }
+
+.main { position: relative; margin: 12px 12px 12px 0; border-radius: 28px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+[data-theme="dark"] .main { background: var(--surface); }
+.topbar { display: flex; align-items: flex-end; gap: 24px; padding: 32px 40px 20px; }
+.topbar h1 { margin: 0; font-size: 32px; line-height: 1.15; letter-spacing: -.02em; font-weight: 650; text-wrap: balance; }
+.topbar p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.topbar .actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 600; font-size: 15px; transition: transform 120ms var(--ease-out); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.soft { background: var(--surface-2); color: var(--text); }
+.btn.ghost { color: var(--muted); padding: 0 12px; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.iconbtn:hover { background: var(--surface-2); }
+
+.toolbar { display: flex; gap: 12px; align-items: center; padding: 0 40px 20px; flex-wrap: wrap; }
+.search { flex: 1 1 360px; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 16px; background: var(--bg); color: var(--muted); box-shadow: inset 0 0 0 1px transparent; }
+[data-theme="dark"] .search { background: var(--surface-2); }
+.search span { flex: 1; font-size: 15px; }
+kbd { font-family: inherit; font-size: 12px; padding: 2px 8px; border-radius: 8px; background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--bg); font-size: 14px; font-weight: 500; }
+[data-theme="dark"] .chip { background: var(--surface-2); }
+.chip svg { width: 16px; height: 16px; color: var(--muted); }
+
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 8px; padding: 0 16px 16px 24px; }
+.list { overflow: hidden; padding: 4px 8px 0 0; }
+.list-head { display: flex; justify-content: space-between; align-items: center; padding: 0 16px 10px; font-size: 14px; color: var(--muted); }
+.entry { display: block; width: 100%; text-align: left; padding: 16px; border-radius: 18px; position: relative; }
+.entry + .entry::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: var(--hair); }
+.entry.sel { background: var(--accent-soft); }
+.entry.sel::before, .entry.sel + .entry::before { display: none; }
+.entry h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 1.35; letter-spacing: -.005em; }
+.entry p { margin: 0 0 10px; color: var(--muted); font-size: 14px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+.tag.a { background: var(--tag-a); color: var(--tag-a-ink); }
+.tag.b { background: var(--tag-b); color: var(--tag-b-ink); }
+.tag.c { background: var(--tag-c); color: var(--tag-c-ink); }
+.dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .6; }
+.status { display: inline-flex; align-items: center; gap: 6px; }
+.status svg { width: 15px; height: 15px; }
+.status.ok { color: var(--success); }
+
+.reader { border-radius: 22px; background: var(--surface-2); overflow: hidden; display: flex; flex-direction: column; }
+[data-theme="dark"] .reader { background: #202328; }
+.reader-bar { display: flex; align-items: center; gap: 4px; padding: 14px 16px 0 28px; }
+.reader-bar .crumb { font-size: 13px; color: var(--muted); margin-right: auto; }
+.reader-body { padding: 12px 40px 32px; overflow: hidden; }
+.reader h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.2; letter-spacing: -.015em; font-weight: 650; text-wrap: balance; }
+.reader .meta { margin-bottom: 24px; }
+.reader p.body { margin: 0 0 16px; font-size: 16px; line-height: 1.7; max-width: 64ch; text-wrap: pretty; }
+.reader h4 { margin: 24px 0 8px; font-size: 16px; font-weight: 600; }
+.reader ol { margin: 0 0 16px; padding-left: 20px; line-height: 1.7; }
+code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13.5px; }
+:not(pre) > code { padding: 2px 6px; border-radius: 6px; background: var(--surface); }
+pre { margin: 0 0 16px; padding: 16px 18px; border-radius: 16px; background: var(--surface); line-height: 1.6; overflow: hidden; }
+pre .k { color: var(--accent); }
+pre .s { color: var(--success); }
+
+/* Graph (gelap) */
+.graph-wrap { position: relative; flex: 1; min-height: 0; margin: 0 16px 16px; border-radius: 22px; background: var(--bg); overflow: hidden; }
+[data-theme="dark"] .graph-wrap { background: #15181B; }
+.graph-wrap svg.g { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glass { background: var(--surface); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass { background: var(--glass-reguler); box-shadow: var(--glass-edge), var(--lift); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); }
+  .glass.tebal { background: var(--glass-tebal); -webkit-backdrop-filter: blur(28px) saturate(1.5); backdrop-filter: blur(28px) saturate(1.5); }
+}
+.inspector { position: absolute; top: 20px; right: 20px; bottom: 20px; width: 360px; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; }
+.inspector h2 { margin: 12px 0 8px; font-size: 22px; line-height: 1.25; letter-spacing: -.01em; font-weight: 650; }
+.inspector p { margin: 0 0 20px; font-size: 15px; color: var(--muted); line-height: 1.6; }
+.rel-title { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.rel { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 0 -12px; border-radius: 14px; font-size: 14px; }
+.rel:hover { background: var(--accent-soft); }
+.rel .kind { margin-left: auto; font-size: 12px; color: var(--muted); }
+.rel i { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.inspector .foot { margin-top: auto; display: flex; gap: 10px; }
+.inspector .foot .btn { flex: 1; justify-content: center; white-space: nowrap; padding: 0 14px; }
+.zoom { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 2px; padding: 4px; border-radius: 999px; }
+.zoom .iconbtn { color: var(--text); }
+.legend { position: absolute; left: 20px; top: 20px; display: flex; gap: 6px; padding: 6px; border-radius: 999px; font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; }
+.legend span.on { background: var(--accent-soft); }
+.legend i { width: 9px; height: 9px; border-radius: 50%; }
+
+/* Tampilan mobile (presentasi) */
+.stage { position: relative; z-index: 1; min-height: 100vh; display: flex; justify-content: center; align-items: center; gap: 56px; padding: 40px; }
+.phone { width: 390px; height: 844px; border-radius: 48px; background: var(--bg); position: relative; overflow: hidden; box-shadow: 0 0 0 10px #1A1C1F, 0 40px 80px -30px rgb(20 24 30 / .45); }
+.phone .mist span:nth-child(1) { width: 380px; height: 340px; left: -140px; top: -120px; }
+.phone .mist span:nth-child(2) { width: 360px; height: 320px; right: -160px; bottom: 60px; }
+.phone .mist { position: absolute; }
+.sbar { position: relative; z-index: 2; height: 50px; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; font-size: 15px; font-weight: 600; }
+.p-scroll { position: relative; z-index: 1; padding: 0 20px 140px; }
+.p-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 20px; }
+.p-head .brand { margin: 0; padding: 0; font-size: 18px; }
+.p-scroll h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-weight: 650; }
+.p-scroll > p.muted { margin: 4px 0 16px; font-size: 15px; }
+.p-scroll .search { background: var(--surface); height: 48px; margin-bottom: 14px; }
+.p-chips { display: flex; gap: 8px; margin: 0 -20px 12px; padding: 0 20px; overflow: hidden; }
+.p-chips .chip { background: var(--surface); flex-shrink: 0; }
+.p-chips .chip.on { background: var(--accent); color: var(--on-accent); }
+.p-list { background: var(--surface); border-radius: 24px; padding: 4px; }
+.p-list .entry { padding: 14px 16px; }
+.tabbar { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 26px; height: 68px; border-radius: 26px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; }
+.tabbar button { display: grid; place-items: center; gap: 0; border-radius: 20px; font-size: 12px; font-weight: 500; color: var(--muted); padding: 6px 0 4px; }
+.tabbar button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.fab { position: absolute; z-index: 3; right: 22px; bottom: 112px; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; box-shadow: var(--lift); }
+.d-head { position: absolute; z-index: 3; top: 50px; left: 0; right: 0; height: 60px; display: flex; align-items: center; gap: 4px; padding: 0 12px; }
+.d-head .iconbtn { color: var(--text); width: 44px; height: 44px; }
+.d-head .spacer { flex: 1; }
+.d-scroll { position: relative; z-index: 1; padding: 74px 24px 140px; }
+.d-scroll h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.2; letter-spacing: -.015em; font-weight: 650; }
+.d-scroll .meta { margin-bottom: 20px; }
+.d-scroll p.body { font-size: 16px; line-height: 1.7; margin: 0 0 14px; }
+.d-scroll pre { background: var(--surface); }
+.actionbar { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 26px; padding: 10px; border-radius: 26px; display: flex; gap: 10px; }
+.actionbar .btn { flex: 1; justify-content: center; height: 48px; }
+.caption { position: absolute; top: 24px; left: 40px; font-size: 14px; color: var(--muted); }
+
+[data-view="notes"] .v-graph, [data-view="notes"] .v-mobile,
+[data-view="graph"] .v-notes, [data-view="graph"] .v-mobile,
+[data-view="mobile"] .v-notes, [data-view="mobile"] .v-graph { display: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-skill" viewBox="0 0 24 24"><path d="M4 19V6a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2"/><path d="M9 8h5"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.2 7.2 15.6 8M7.2 8.2l2 7.4M16.4 10.1 11.8 16"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10h14V9M10 13h4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-zin" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-zout" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5"/></symbol>
+</svg>
+
+<div class="mist v-notes v-graph" aria-hidden="true"><span></span><span></span></div>
+
+<!-- ============ DESKTOP: MEMORI ============ -->
+<div class="app v-notes">
+  <aside class="sidebar">
+    <div class="brand"><span class="mark"><svg class="i"><use href="#i-graph"/></svg></span>memona</div>
+    <nav class="nav" aria-label="Navigasi utama">
+      <span class="pill" style="transform:translateY(0)"></span>
+      <button aria-current="page"><svg class="i"><use href="#i-notes"/></svg>Semua memori</button>
+      <button><svg class="i"><use href="#i-skill"/></svg>Pustaka skill</button>
+      <button><svg class="i"><use href="#i-graph"/></svg>Knowledge Graph</button>
+      <button><svg class="i"><use href="#i-folder"/></svg>Proyek</button>
+      <div class="nav-gap"></div>
+      <div class="nav-label">Sistem</div>
+      <button><svg class="i"><use href="#i-key"/></svg>MCP Server</button>
+      <button><svg class="i"><use href="#i-pulse"/></svg>Aktivitas</button>
+      <button><svg class="i"><use href="#i-db"/></svg>Penyimpanan</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="seg" role="group" aria-label="Tema">
+        <span class="knob" style="left:calc(4px + (100% - 8px)/3); width:calc((100% - 8px)/3)"></span>
+        <button aria-pressed="false">Sistem</button><button aria-pressed="true">Terang</button><button aria-pressed="false">Gelap</button>
+      </div>
+      <div class="user"><span class="avatar">AD</span><div><div>admin</div><div class="muted">Keluar</div></div></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>Semua memori</h1>
+        <p class="tnum">128 memori · 14 skill · 9 proyek</p>
+      </div>
+      <div class="actions">
+        <button class="btn primary"><svg class="i"><use href="#i-plus"/></svg>Memori baru</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><span>Cari judul atau isi memori…</span><kbd>/</kbd></div>
+      <button class="chip">Semua proyek<svg class="i"><use href="#i-down"/></svg></button>
+      <div class="seg" role="group" aria-label="Jenis">
+        <span class="knob" style="left:4px; width:66px"></span>
+        <button aria-pressed="true" style="width:66px">Semua</button><button aria-pressed="false">Fakta</button><button aria-pressed="false">Keputusan</button><button aria-pressed="false">Skill</button><button aria-pressed="false">Handoff</button>
+      </div>
+      <button class="btn ghost"><svg class="i"><use href="#i-sliders"/></svg>Filter</button>
+    </div>
+
+    <div class="split">
+      <section class="list" aria-label="Daftar memori">
+        <div class="list-head"><span class="tnum">128 hasil · diperbarui terbaru</span></div>
+        <button class="entry">
+          <h3>Kontrak expected_revision pada mutasi</h3>
+          <p>Setiap mutasi wajib mengirim expected_revision; hasil catatan memakai revision agar konflik terdeteksi.</p>
+          <div class="meta"><span class="tag a">go-memona</span><span class="tag b">Keputusan</span><span class="status ok"><svg class="i"><use href="#i-check"/></svg>Terverifikasi</span><span class="dot"></span><span class="tnum">Revisi 4 · 30 Nov</span></div>
+        </button>
+        <button class="entry sel">
+          <h3>Alur publish skill draft ke active</h3>
+          <p>Skill baru selalu draft. Hanya admin yang dapat mempublikasikan menjadi active lewat dashboard.</p>
+          <div class="meta"><span class="tag a">go-memona</span><span class="tag c">Skill</span><span>Draft</span><span class="dot"></span><span class="tnum">Revisi 2 · 30 Nov</span></div>
+        </button>
+        <button class="entry">
+          <h3>Handoff migrasi UI ke Svelte</h3>
+          <p>Editor create/revise sudah selesai; acceptance browser fitur baru masih tertunda.</p>
+          <div class="meta"><span class="tag a">go-memona</span><span class="tag b">Handoff</span><span>Belum diverifikasi</span><span class="dot"></span><span class="tnum">Revisi 1 · 28 Nov</span></div>
+        </button>
+        <button class="entry">
+          <h3>Cache Go memakai direktori proyek</h3>
+          <p>GOCACHE, GOMODCACHE, dan GOPATH diarahkan ke .cache di root proyek lewat Makefile.</p>
+          <div class="meta"><span class="tag a">contoh-api</span><span class="tag b">Fakta</span><span class="status ok"><svg class="i"><use href="#i-check"/></svg>Terverifikasi</span><span class="dot"></span><span class="tnum">Revisi 3 · 26 Nov</span></div>
+        </button>
+        <button class="entry">
+          <h3>Pemeriksaan host dan origin untuk CSRF</h3>
+          <p>Listener non-loopback memerlukan public_url HTTPS dan secure cookie di balik reverse proxy TLS.</p>
+          <div class="meta"><span class="tag a">go-memona</span><span class="tag b">Keputusan</span><span class="status ok"><svg class="i"><use href="#i-check"/></svg>Terverifikasi</span><span class="dot"></span><span class="tnum">Revisi 2 · 24 Nov</span></div>
+        </button>
+      </section>
+
+      <article class="reader" aria-label="Detail memori">
+        <div class="reader-bar">
+          <span class="crumb">go-memona / skill</span>
+          <button class="iconbtn" aria-label="Riwayat"><svg class="i"><use href="#i-history"/></svg></button>
+          <button class="iconbtn" aria-label="Ubah"><svg class="i"><use href="#i-edit"/></svg></button>
+          <button class="iconbtn" aria-label="Arsipkan"><svg class="i"><use href="#i-archive"/></svg></button>
+        </div>
+        <div class="reader-body">
+          <h2>Alur publish skill draft ke active</h2>
+          <div class="meta"><span class="tag c">Skill</span><span>Draft</span><span class="dot"></span><span class="tnum">Revisi 2 · 30 Nov 2026 · oleh agen-opencode</span></div>
+          <p class="body">Skill disimpan sebagai memori dengan <code>kind: "skill"</code>. Agen hanya boleh membuat skill berstatus draft; publikasi ke active dilakukan admin melalui dashboard dan menambah revisi baru.</p>
+          <h4>Langkah</h4>
+          <ol>
+            <li>Agen menyimpan skill draft lewat MCP.</li>
+            <li>Admin meninjau isi dan diff terhadap revisi sebelumnya.</li>
+            <li>Admin menekan Publikasikan; status berubah menjadi active.</li>
+          </ol>
+          <pre><span class="k">save_memory</span>({
+  project: <span class="s">"go-memona"</span>, kind: <span class="s">"skill"</span>,
+  status: <span class="s">"draft"</span>, expected_revision: 1
+})</pre>
+        </div>
+      </article>
+    </div>
+  </main>
+</div>
+
+<!-- ============ DESKTOP: GRAPH ============ -->
+<div class="app v-graph">
+  <aside class="sidebar">
+    <div class="brand"><span class="mark"><svg class="i"><use href="#i-graph"/></svg></span>memona</div>
+    <nav class="nav" aria-label="Navigasi utama">
+      <span class="pill" style="transform:translateY(96px)"></span>
+      <button><svg class="i"><use href="#i-notes"/></svg>Semua memori</button>
+      <button><svg class="i"><use href="#i-skill"/></svg>Pustaka skill</button>
+      <button aria-current="page"><svg class="i"><use href="#i-graph"/></svg>Knowledge Graph</button>
+      <button><svg class="i"><use href="#i-folder"/></svg>Proyek</button>
+      <div class="nav-gap"></div>
+      <div class="nav-label">Sistem</div>
+      <button><svg class="i"><use href="#i-key"/></svg>MCP Server</button>
+      <button><svg class="i"><use href="#i-pulse"/></svg>Aktivitas</button>
+      <button><svg class="i"><use href="#i-db"/></svg>Penyimpanan</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="seg" role="group" aria-label="Tema">
+        <span class="knob" style="left:calc(4px + 2*(100% - 8px)/3); width:calc((100% - 8px)/3)"></span>
+        <button aria-pressed="false">Sistem</button><button aria-pressed="false">Terang</button><button aria-pressed="true">Gelap</button>
+      </div>
+      <div class="user"><span class="avatar">AD</span><div><div>admin</div><div class="muted">Keluar</div></div></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>Knowledge Graph</h1>
+        <p class="tnum">128 memori · 212 relasi · 9 proyek</p>
+      </div>
+      <div class="actions">
+        <div class="search" style="flex:0 0 280px; height:44px"><svg class="i"><use href="#i-search"/></svg><span>Cari node…</span></div>
+        <div class="seg" role="group" aria-label="Mode">
+          <span class="knob" style="left:4px; width:70px"></span>
+          <button aria-pressed="true" style="width:70px">Graf</button><button aria-pressed="false">Daftar relasi</button>
+        </div>
+      </div>
+    </header>
+    <div class="graph-wrap">
+      <svg class="g" id="graph" aria-label="Visualisasi relasi memori"></svg>
+      <div class="legend glass">
+        <span class="on"><i style="background:#8CC7E0"></i>go-memona</span>
+        <span><i style="background:#9CCBA4"></i>contoh-api</span>
+        <span><i style="background:#D8BC8E"></i>riset-mcp</span>
+      </div>
+      <div class="zoom glass">
+        <button class="iconbtn" aria-label="Perbesar"><svg class="i"><use href="#i-zin"/></svg></button>
+        <button class="iconbtn" aria-label="Perkecil"><svg class="i"><use href="#i-zout"/></svg></button>
+        <button class="iconbtn" aria-label="Pas layar"><svg class="i"><use href="#i-fit"/></svg></button>
+      </div>
+      <aside class="inspector glass" aria-label="Detail node">
+        <div class="meta"><span class="tag a">go-memona</span><span class="tag b">Keputusan</span></div>
+        <h2>Kontrak expected_revision pada mutasi</h2>
+        <div class="meta" style="margin-bottom:16px"><span class="status ok"><svg class="i"><use href="#i-check"/></svg>Terverifikasi</span><span class="dot"></span><span class="tnum">Revisi 4</span></div>
+        <p>Setiap mutasi wajib mengirim expected_revision. Server menolak penulisan bila revisi sudah berubah, sehingga konflik antaragen terlihat.</p>
+        <h3 class="rel-title">Relasi <span class="muted tnum" style="font-weight:400">· 4</span></h3>
+        <div class="rel"><i style="background:#8CC7E0"></i>Alur publish skill draft ke active<span class="kind">related_to</span></div>
+        <div class="rel"><i style="background:#8CC7E0"></i>Revise memerlukan semua field<span class="kind">related_to</span></div>
+        <div class="rel"><i style="background:#8CC7E0"></i>Kontrak versi lama (tanpa revisi)<span class="kind">supersedes</span></div>
+        <div class="rel"><i style="background:#9CCBA4"></i>Pola optimistic lock di API<span class="kind">related_to</span></div>
+        <div class="foot">
+          <button class="btn soft"><svg class="i"><use href="#i-focus"/></svg>Fokus</button>
+          <button class="btn primary">Buka memori<svg class="i"><use href="#i-arrow"/></svg></button>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+
+<!-- ============ MOBILE ============ -->
+<div class="stage v-mobile">
+  <div class="caption">Memona · Quiet Ink · mobile 390px (data fiktif)</div>
+  <div class="phone">
+    <div class="mist" aria-hidden="true"><span></span><span></span></div>
+    <div class="sbar"><span class="tnum">09.41</span><span>●●● ▮</span></div>
+    <div class="p-scroll">
+      <div class="p-head"><div class="brand"><span class="mark"><svg class="i"><use href="#i-graph"/></svg></span>memona</div><button class="iconbtn" aria-label="Tema" style="color:var(--text)"><svg class="i"><use href="#i-moon"/></svg></button></div>
+      <h1>Semua memori</h1>
+      <p class="muted tnum">128 memori · 9 proyek</p>
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><span>Cari memori…</span></div>
+      <div class="p-chips"><span class="chip on">Semua</span><span class="chip">Fakta</span><span class="chip">Keputusan</span><span class="chip">Skill</span><span class="chip">Handoff</span></div>
+      <div class="p-list">
+        <button class="entry"><h3>Kontrak expected_revision pada mutasi</h3><p>Setiap mutasi wajib mengirim expected_revision.</p><div class="meta"><span class="tag a">go-memona</span><span class="tnum">Revisi 4 · 30 Nov</span></div></button>
+        <button class="entry"><h3>Alur publish skill draft ke active</h3><p>Skill baru selalu draft hingga admin mempublikasikan.</p><div class="meta"><span class="tag a">go-memona</span><span class="tag c">Skill</span><span class="tnum">30 Nov</span></div></button>
+        <button class="entry"><h3>Handoff migrasi UI ke Svelte</h3><p>Acceptance browser fitur baru masih tertunda.</p><div class="meta"><span class="tag a">go-memona</span><span class="tnum">Revisi 1 · 28 Nov</span></div></button>
+        <button class="entry"><h3>Cache Go memakai direktori proyek</h3><p>GOCACHE diarahkan ke .cache di root proyek.</p><div class="meta"><span class="tag a">contoh-api</span><span class="tnum">26 Nov</span></div></button>
+      </div>
+    </div>
+    <button class="fab" aria-label="Memori baru"><svg class="i"><use href="#i-plus"/></svg></button>
+    <nav class="tabbar glass" aria-label="Navigasi">
+      <button class="on"><svg class="i"><use href="#i-notes"/></svg>Memori</button>
+      <button><svg class="i"><use href="#i-skill"/></svg>Skill</button>
+      <button><svg class="i"><use href="#i-graph"/></svg>Graf</button>
+      <button><svg class="i"><use href="#i-grid"/></svg>Lainnya</button>
+    </nav>
+  </div>
+
+  <div class="phone">
+    <div class="mist" aria-hidden="true"><span></span><span></span></div>
+    <div class="sbar"><span class="tnum">09.42</span><span>●●● ▮</span></div>
+    <div class="d-head glass" style="box-shadow:none">
+      <button class="iconbtn" aria-label="Kembali"><svg class="i"><use href="#i-back"/></svg></button>
+      <span class="spacer"></span>
+      <button class="iconbtn" aria-label="Riwayat"><svg class="i"><use href="#i-history"/></svg></button>
+      <button class="iconbtn" aria-label="Ubah"><svg class="i"><use href="#i-edit"/></svg></button>
+      <button class="iconbtn" aria-label="Lainnya"><svg class="i"><use href="#i-more"/></svg></button>
+    </div>
+    <div class="d-scroll">
+      <div class="meta" style="margin-bottom:12px"><span class="tag a">go-memona</span><span class="tag c">Skill</span></div>
+      <h2>Alur publish skill draft ke active</h2>
+      <div class="meta"><span>Draft</span><span class="dot"></span><span class="tnum">Revisi 2 · 30 Nov 2026</span></div>
+      <p class="body">Skill disimpan sebagai memori dengan <code>kind: "skill"</code>. Agen hanya boleh membuat skill berstatus draft.</p>
+      <p class="body">Publikasi ke active dilakukan admin melalui dashboard dan menambah revisi baru, sehingga riwayat tetap utuh.</p>
+      <pre><span class="k">save_memory</span>({
+  kind: <span class="s">"skill"</span>,
+  status: <span class="s">"draft"</span>
+})</pre>
+    </div>
+    <div class="actionbar glass">
+      <button class="btn soft"><svg class="i"><use href="#i-history"/></svg>Riwayat</button>
+      <button class="btn primary">Publikasikan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Sinkronkan pilihan tema di sidebar dengan tema mockup.
+(function () {
+  const idx = document.documentElement.dataset.theme === 'dark' ? 2 : 1;
+  document.querySelectorAll('.sidebar .seg').forEach(seg => {
+    seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === idx)));
+    seg.querySelector('.knob').style.left = `calc(4px + ${idx}*(100% - 8px)/3)`;
+  });
+})();
+// Graf contoh: data fiktif dengan posisi deterministik.
+(function () {
+  const svg = document.getElementById('graph');
+  if (!svg || document.documentElement.dataset.view !== 'graph') return;
+  const W = svg.clientWidth, H = svg.clientHeight, ns = 'http://www.w3.org/2000/svg';
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const colors = ['#8CC7E0', '#9CCBA4', '#D8BC8E'];
+  const cx = (W - 400) * .5, cy = H * .52;
+  const centers = [[cx, cy], [cx - 230, cy + 120], [cx + 190, cy - 170]];
+  const nodes = [];
+  centers.forEach((c, g) => {
+    const n = g === 0 ? 26 : 16;
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, r = 40 + rnd() * (g === 0 ? 190 : 130);
+      nodes.push({ x: c[0] + Math.cos(a) * r, y: c[1] + Math.sin(a) * r * .8, g, r: 4 + rnd() * 5 });
+    }
+  });
+  const sel = { x: cx + 10, y: cy - 6, g: 0, r: 11, sel: true };
+  nodes.push(sel);
+  const near = [[-170, -95, 0], [150, -110, 0], [170, 85, 0], [-250, 150, 1]].map(([dx, dy, g]) => {
+    const n = { x: sel.x + dx, y: sel.y + dy, g, r: 7, hot: true };
+    nodes.forEach(o => { if (!o.sel && Math.hypot(o.x - n.x, o.y - n.y) < 70) o.y += o.y < n.y ? -40 : 40; });
+    nodes.push(n); return n;
+  });
+  nodes.forEach(o => { if (!o.sel && !o.hot && Math.hypot(o.x - sel.x, o.y - sel.y) < 60) o.x -= 70; });
+  const links = [];
+  nodes.forEach((a, i) => {
+    const k = 1 + Math.floor(rnd() * 2);
+    for (let j = 0; j < k; j++) {
+      const pool = nodes.filter(b => b !== a && (b.g === a.g || rnd() > .93));
+      const b = pool.sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[Math.floor(rnd() * 3)];
+      if (b) links.push([a, b, false]);
+    }
+  });
+  near.forEach(n => links.push([sel, n, true]));
+  const el = (t, at) => { const e = document.createElementNS(ns, t); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
+  links.forEach(([a, b, hot]) => el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: hot ? '#8CC7E0' : 'rgb(236 237 234 / .10)', 'stroke-width': hot ? 1.6 : 1 }));
+  nodes.forEach(n => {
+    const dim = !n.sel && !n.hot;
+    if (n.sel) el('circle', { cx: n.x, cy: n.y, r: n.r + 7, fill: 'none', stroke: '#8CC7E0', 'stroke-width': 1.5, opacity: .7 });
+    el('circle', { cx: n.x, cy: n.y, r: n.r, fill: colors[n.g], opacity: dim ? .38 : 1 });
+  });
+  const labels = [[sel, 'Kontrak expected_revision'], [near[0], 'Publish skill'], [near[1], 'Revise semua field'], [near[2], 'Kontrak versi lama'], [near[3], 'Optimistic lock']];
+  labels.forEach(([n, t], i) => {
+    const e = el('text', { x: n.x + n.r + 8, y: n.y + 4, fill: i === 0 ? '#ECEDEA' : '#A2A6AC', 'font-size': i === 0 ? 14 : 13, 'font-weight': i === 0 ? 600 : 500, 'font-family': 'Hanken Grotesk' });
+    e.textContent = t;
+  });
+})();
+</script>
+</body>
+</html>

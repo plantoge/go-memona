@@ -1,10 +1,13 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
-  import { kindLabels, statusLabel, date, type Note } from '../types';
-  let { notes, projects, loading, projectLoading, skills, onsearch, onopen }: {
+  import { onDestroy, type Snippet } from 'svelte';
+  import { kindLabels, statusLabel, shortDate, type Note } from '../types';
+  import Icon from './Icon.svelte';
+  let { notes, projects, loading, projectLoading, skills, reading, selected, busy, preview, reader, onsearch, onopen, onpreview }: {
     notes: Note[]; projects: string[]; loading: boolean; projectLoading: boolean; skills: boolean;
+    reading: boolean; selected: string; busy: boolean; preview: boolean; reader: Snippet;
     onsearch: (query: string, project: string, kind: string) => void;
     onopen: (id: string) => void;
+    onpreview: (id: string) => void;
   } = $props();
   let query = $state('');
   let project = $state('');
@@ -25,22 +28,23 @@
   let timer: ReturnType<typeof setTimeout>;
   function search() { clearTimeout(timer); onsearch(query.trim(), project, skills ? 'skill' : kind); }
   function scheduleSearch() { clearTimeout(timer); timer = setTimeout(search, 300); }
+  const kinds = [{ value: '', label: 'Semua' }, ...['fact', 'decision', 'knowledge', 'skill', 'handoff'].map(value => ({ value, label: kindLabels[value] }))];
+  $effect(() => {
+    if (preview && !loading && !busy && !selected && visible.length) onpreview(visible[0].id);
+  });
   onDestroy(() => clearTimeout(timer));
 </script>
 
-<section aria-label="Daftar memori">
-  <div class="stats">
-    <article class="stat"><p>Hasil memori</p><strong>{loading ? '—' : notes.length}</strong></article>
-    <article class="stat"><p>Skill dalam hasil</p><strong>{loading ? '—' : notes.filter(n => n.kind === 'skill').length}</strong></article>
-    <article class="stat"><p>Proyek</p><strong>{projectLoading ? '—' : projects.length}</strong></article>
-  </div>
-  <form class="filters" role="search" onsubmit={(event) => { event.preventDefault(); search(); }}>
-    <div class="search-field"><label for="query">Cari memori</label><input id="query" type="search" bind:value={query} oninput={scheduleSearch} placeholder="Cari judul atau isi memori…" autocomplete="off"></div>
-    <div><label for="project-filter">Proyek</label><select id="project-filter" bind:value={project} onchange={search}><option value="">Semua proyek</option>{#each projects as p}<option value={p}>{p}</option>{/each}</select></div>
-    <div><label for="kind-filter">Jenis</label><select id="kind-filter" bind:value={kind} disabled={skills} onchange={search}><option value="">{skills ? 'Skill' : 'Semua jenis'}</option>{#each Object.entries(kindLabels) as [value, label]}<option {value}>{label}</option>{/each}</select></div>
-    <button type="submit" class="primary">Cari</button>
+<div class="collection" class:reading>
+  <form class="collection-toolbar" role="search" onsubmit={(event) => { event.preventDefault(); search(); }}>
+    <div class="collection-search"><label class="sr-only" for="query">Cari memori</label><input id="query" type="search" bind:value={query} oninput={scheduleSearch} placeholder="Cari judul atau isi memori…" autocomplete="off"><button type="submit" aria-label="Cari" title="Cari"><Icon name="search" /></button></div>
+    <div class="collection-project"><label class="sr-only" for="project-filter">Proyek</label><Icon name="projects" /><select id="project-filter" bind:value={project} disabled={projectLoading} onchange={search}><option value="">Semua proyek</option>{#each projects as p}<option value={p}>{p}</option>{/each}</select></div>
   </form>
-  <details><summary>Filter lanjutan pada hasil yang dimuat</summary>
+  <div class="collection-tools">
+    {#if !skills}<div class="kind-filters" role="group" aria-label="Jenis memori">
+      {#each kinds as item (item.value)}<button type="button" aria-pressed={kind === item.value} onclick={() => { kind = item.value; search(); }}>{item.label}</button>{/each}
+    </div>{/if}
+    <details class="collection-filters"><summary><Icon name="filter" /> Filter lanjutan</summary>
     <div class="filters">
       <label>Arsip<select bind:value={archive}><option value="all">Semua</option><option value="active">Nonarsip</option><option value="archived">Diarsipkan</option></select></label>
       <label>Status<select bind:value={statusFilter}><option value="">Semua</option><option value="unverified">Belum diverifikasi</option><option value="verified">Terverifikasi</option><option value="draft">Draft</option><option value="active">Skill aktif</option></select></label>
@@ -51,18 +55,29 @@
       <label><input type="checkbox" bind:checked={hideTesting}> Sembunyikan catatan berlabel testing</label>
     </div>
     <p class="hint">Filter ini hanya memeriksa maksimal 500 hasil yang dimuat. Label testing eksplisit dari penulis; catatan lama tidak diklasifikasikan otomatis.</p>
-  </details>
-  <div class="section-heading"><h2>{skills ? 'Skill tersimpan' : 'Memori tersimpan'}</h2><span class="muted">{visible.length} dari {notes.length} hasil dimuat · maks. 500</span></div>
-  <div class="notes-grid" aria-busy={loading}>
-    {#if loading}<p class="empty-state">Memuat memori…</p>
-    {:else if !visible.length}<p class="empty-state">Belum ada memori yang cocok. Coba kata kunci atau filter lain.</p>
-    {:else}{#each visible as note (note.id)}
-      <article class="note-card">
-        <div class="badges"><span class="badge">{note.project}</span><span class="badge neutral">{kindLabels[note.kind] || note.kind}</span>{#if note.is_project_summary}<span class="badge">Ringkasan proyek</span>{/if}{#if note.connections?.superseded_by.length}<span class="badge neutral">Sudah digantikan</span>{/if}{#if note.archived}<span class="badge neutral">Diarsipkan</span>{/if}{#if note.is_testing}<span class="badge neutral">Testing</span>{/if}{#if note.needs_review}<span class="badge neutral">Perlu ditinjau</span>{/if}</div>
-        <h3><button type="button" class="note-link" onclick={() => onopen(note.id)}>{note.title || 'Tanpa judul'}</button></h3>
-        <p class="note-excerpt">{note.content.slice(0, 180)}</p>
-        <p class="card-meta">{statusLabel(note.status)} · Revisi {note.revision} · {date(note.updated_at)}</p>
-      </article>
-    {/each}{/if}
+    </details>
   </div>
-</section>
+  <div class="collection-columns">
+    <section class="collection-results" aria-labelledby="results-heading" aria-busy={loading}>
+      <div class="results-heading"><h2 id="results-heading" tabindex="-1">{skills ? 'Daftar skill' : 'Daftar memori'}</h2><span>{loading ? 'Memuat…' : `${visible.length}${visible.length === notes.length ? '' : ` dari ${notes.length}`} hasil${notes.length >= 500 ? ' · maks. 500' : ''}`}</span></div>
+      {#if loading}<p class="empty-state">Memuat memori…</p>
+      {:else if !visible.length}<p class="empty-state">Belum ada memori yang cocok. Coba kata kunci atau filter lain.</p>
+      {:else}
+        <ul class="note-rows">
+          {#each visible as note (note.id)}
+            <li><button class="note-row" id={`row-${note.id}`} type="button" aria-labelledby={`title-${note.id}`} aria-describedby={`meta-${note.id} tags-${note.id}`} aria-current={selected === note.id ? 'true' : undefined} disabled={busy} onclick={() => onopen(note.id)}>
+              <strong id={`title-${note.id}`}>{note.title || 'Tanpa judul'}</strong><span class="row-arrow"><Icon name="arrow" /></span>
+              <span class="row-excerpt">{note.content.slice(0, 180)}</span>
+              <span id={`meta-${note.id}`} class="row-meta"><span>{note.project}</span><b>{kindLabels[note.kind] || note.kind}</b><time datetime={note.updated_at}>{shortDate(note.updated_at)}</time></span>
+              <span id={`tags-${note.id}`} class="row-tags">
+                <span class="sr-only">{statusLabel(note.status)} · Revisi {note.revision}</span>
+                {#if note.is_project_summary}<span class="badge">Ringkasan proyek</span>{/if}{#if note.connections?.superseded_by?.length}<span class="badge neutral">Sudah digantikan</span>{/if}{#if note.archived}<span class="badge neutral">Diarsipkan</span>{/if}{#if note.is_testing}<span class="badge testing-badge">Testing</span>{/if}{#if note.needs_review}<span class="badge neutral">Perlu ditinjau</span>{/if}
+              </span>
+            </button></li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+    {@render reader()}
+  </div>
+</div>

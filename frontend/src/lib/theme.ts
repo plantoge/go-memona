@@ -1,20 +1,30 @@
 export type Theme = 'light' | 'dark';
+export type ThemeMode = Theme | 'system';
 const preferenceKey = 'memona-theme';
-export function initialTheme(storage: Pick<Storage, 'getItem'> | undefined, prefersDark: boolean): Theme {
+export function readThemeMode(storage: Pick<Storage, 'getItem'> | undefined, fallback: ThemeMode): ThemeMode {
   try {
     const saved = storage?.getItem(preferenceKey);
-    if (saved === 'light' || saved === 'dark') return saved;
+    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
   } catch { /* Storage can be blocked by browser policy. */ }
-  return prefersDark ? 'dark' : 'light';
+  return fallback;
 }
-export function applyTheme(theme: Theme) {
-  document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem(preferenceKey, theme); } catch { /* In-memory toggle still works. */ }
+export function resolveTheme(mode: ThemeMode, prefersDark: boolean): Theme {
+  return mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
 }
-export function startTheme(): Theme {
+export function initialTheme(storage: Pick<Storage, 'getItem'> | undefined, prefersDark: boolean): Theme {
+  return resolveTheme(readThemeMode(storage, 'system'), prefersDark);
+}
+export function applyTheme(mode: ThemeMode) {
+  document.documentElement.dataset.theme = resolveTheme(mode, window.matchMedia('(prefers-color-scheme: dark)').matches);
+  try { localStorage.setItem(preferenceKey, mode); } catch { /* In-memory toggle still works. */ }
+}
+export function preferredThemeMode(fallback: ThemeMode): ThemeMode {
   let storage: Storage | undefined;
   try { storage = localStorage; } catch { /* Private mode / restricted storage. */ }
-  const theme = initialTheme(storage, window.matchMedia('(prefers-color-scheme: dark)').matches);
+  return readThemeMode(storage, fallback);
+}
+export function startTheme(): Theme {
+  const theme = resolveTheme(preferredThemeMode('system'), window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = theme;
   return theme;
 }

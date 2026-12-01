@@ -45,3 +45,7 @@ export function date(value?: string): string {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? 'Tanggal tidak valid' : parsed.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
+export function shortDate(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
