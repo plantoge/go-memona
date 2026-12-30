@@ -32,7 +32,7 @@
   import { keyIsActive, keyStatus, visibleKeys } from './lib/key-list';
   import { splitWorkspaces, notePath, expiryValue, type Workspace, type Invitation, type UserKey } from './user-contract';
   type View = 'notes' | 'graph' | 'keys' | 'teams';
-  const views = [{ id: 'notes', label: 'Memori', short: 'Memori', icon: 'notes' }, { id: 'graph', label: 'Memory HUD', short: 'HUD', icon: 'graph' }, { id: 'keys', label: 'Kunci MCP', short: 'Kunci MCP', icon: 'key' }, { id: 'teams', label: 'Tim & undangan', short: 'Tim', icon: 'projects' }] as const;
+  const views = [{ id: 'notes', label: 'Memori', short: 'Memori', icon: 'notes' }, { id: 'graph', label: 'Ocean View', short: 'Ocean', icon: 'graph' }, { id: 'keys', label: 'Kunci MCP', short: 'Kunci MCP', icon: 'key' }, { id: 'teams', label: 'Tim & undangan', short: 'Tim', icon: 'projects' }] as const;
   type NoteInput = { workspace_id: string; kind: string; title: string; content: string; status: string; source: string };
   const blankNote = (): NoteInput => ({ workspace_id: '', kind: 'hub', title: '', content: '', status: 'unverified', source: '' });
 

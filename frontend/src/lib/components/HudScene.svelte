@@ -26,7 +26,7 @@
   export function reset(){scale=1;center={x:600,y:400};scene?.reset();}
   export function zoom(f:number){scale=Math.min(4,Math.max(.5,scale*f));scene?.zoom(f);}
 </script>
-<canvas bind:this={canvas} tabindex="0" onkeydown={e=>scene?.key(e)} hidden={failed} aria-label="Hologram memori 3D. Seret untuk memutar 360 derajat, atau gunakan tombol panah. Gulir atau cubit untuk zoom. Gunakan Cari memori untuk memilih dengan keyboard."></canvas>
+<canvas bind:this={canvas} tabindex="0" onkeydown={e=>scene?.key(e)} hidden={failed} aria-label="Partikel memori 3D. Seret untuk memutar 360 derajat, atau gunakan tombol panah. Gulir atau cubit untuk zoom. Gunakan Cari memori untuk memilih dengan keyboard."></canvas>
 {#if failed}
   <svg width="100%" height="100%" viewBox={`${center.x-600/scale} ${center.y-400/scale} ${1200/scale} ${800/scale}`} role="group" aria-label="Peta memori 2D">
     <defs><marker id={`${uid}-arrow`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0l10 5-10 5z" fill="#ffc783"/></marker></defs>

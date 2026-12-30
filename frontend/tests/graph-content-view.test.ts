@@ -28,7 +28,7 @@ test('graph-first surface has compact controls and opens note content without an
   assert.match(graph,/inactive=\{suspended\|\|covered\}/);
   assert.match(graph,/\{#if selected\}\s*<aside class="inspector"/);
   assert.match(graph,/onopen\(selected!\.id\)/);
-  assert.doesNotMatch(graph,/ocean-depths|<OceanCanvas/);
+  assert.doesNotMatch(graph,/<OceanCanvas/);
   for (const label of ['Perkecil','Perbesar','Reset tampilan graph']) assert.ok(graph.includes(`aria-label="${label}"`));
   assert.match(graph,/aria-pressed=\{paused\}/);
   assert.match(graph,/name=\{paused \? 'play' : 'pause'\}/);

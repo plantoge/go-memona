@@ -125,7 +125,7 @@
   <header class="graph-header" use:enter>
     <h2 id={`${uid}-heading`}><Icon name="mark" /><span>memona</span></h2>
     <nav aria-label="Dunia Memona">
-      <button aria-current="page" title="Reset Memory HUD" onclick={reset}>Memory HUD</button>
+      <button aria-current="page" title="Reset Ocean View" onclick={reset}>Ocean View</button>
     </nav>
     <form class="toolbar" role="search" aria-label="Cari dan filter graph" onsubmit={event => { event.preventDefault(); search(); }}>
       <div class="search-area" bind:this={searchArea} onfocusout={leaveSearch}>
@@ -183,7 +183,7 @@
 
   <div class="graph-controls" role="group" aria-label="Kontrol graph">
     <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
-    <button type="button" class="tool-button refresh-button" aria-label="Muat ulang data Memory HUD" title="Muat ulang data" disabled={loading} onclick={onrefresh}><Icon name="refresh" /><span class="control-text">Muat ulang</span></button>
+    <button type="button" class="tool-button refresh-button" aria-label="Muat ulang data Ocean View" title="Muat ulang data" disabled={loading} onclick={onrefresh}><Icon name="refresh" /><span class="control-text">Muat ulang</span></button>
     <span class="control-divider" aria-hidden="true"></span>
     <button type="button" class="tool-button" aria-label="Perkecil" title="Perkecil" disabled={loading} onclick={() => canvas?.zoom(.8)}><Icon name="zoom-out" /></button>
     <button type="button" class="tool-button" aria-label="Perbesar" title="Perbesar" disabled={loading} onclick={() => canvas?.zoom(1.25)}><Icon name="zoom-in" /></button>
@@ -287,7 +287,7 @@
   .knowledge :is(input,select,.search-result,.reset-filters,h3,.check){color:var(--ink);background-color:var(--surface)}
   .project-field{display:flex;margin-bottom:12px}
   .knowledge .graph-frame{display:flex;flex:1 1 0;min-height:0;height:auto;border:0;border-radius:0;margin-bottom:calc(61px + env(safe-area-inset-bottom))}
-  .knowledge .canvas-wrap{position:relative;flex:1 1 0;min-width:0;background:linear-gradient(#86c5d810 1px,transparent 1px),linear-gradient(90deg,#86c5d810 1px,transparent 1px),radial-gradient(ellipse at center,#103442,#091923 58%,#070e16);background-size:32px 32px,32px 32px,auto}
+  .knowledge .canvas-wrap{position:relative;flex:1 1 0;min-width:0;background:#061427 url('../ocean-depths.svg?no-inline') center / 100% 100% no-repeat}
   .map-title{position:absolute;top:20px;left:clamp(14px,3vw,38px);display:grid;gap:6px;pointer-events:none;color:var(--muted);font-size:.75rem}.map-title strong,.inspector-head span{font:600 .75rem monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
   .empty{pointer-events:none}
   .inspector{flex:0 0 clamp(260px,27vw,380px);min-width:0;padding:16px 22px 24px;border-left:1px solid var(--line);background:var(--surface);overflow:auto;overflow-wrap:anywhere;color:var(--ink)}

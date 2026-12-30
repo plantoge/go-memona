@@ -32,7 +32,7 @@ test('touch controls keep a comfortable zoom range and expose refresh',()=>{
   assert.match(ocean,/controls\.dampingFactor=touch\?\.24/);
   assert.match(lite,/Math\.min\(10,Math\.max\(\.45/);
   assert.match(graph,/class="tool-button refresh-button"/);
-  assert.match(graph,/Muat ulang data Memory HUD/);
+  assert.match(graph,/Muat ulang data Ocean View/);
 });
 
 test('reef particles distinguish project summaries from regular hub notes and archives',()=>{
