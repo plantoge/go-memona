@@ -4,7 +4,7 @@
   import Icon from './lib/components/Icon.svelte';
   import WorkspaceCategories from './lib/components/WorkspaceCategories.svelte';
   import MemoryRoots from './lib/components/MemoryRoots.svelte';
-  import PhaserSpace from './lib/components/PhaserSpace.svelte';
+  import ThreeSpace from './lib/components/ThreeSpace.svelte';
   let roots = $state(true);
   async function editRoot(n:Note){
     if(selected?.id!==n.id)await openNote(n);
@@ -306,7 +306,7 @@
     <main id="main" class="center-state" tabindex="-1"><p role="status">Memeriksa sesi…</p></main>
   {:else if session === 'out'}
     <div class="utility-controls"><PwaControls /><ThemeControls fallback="system" /></div>
-    <main id="main" class="login-wrap" tabindex="-1"><PhaserSpace login /><section class="login-card" aria-labelledby="login-title" data-reveal>
+    <main id="main" class="login-wrap" tabindex="-1"><ThreeSpace login /><section class="login-card" aria-labelledby="login-title" data-reveal>
       <div class="brand">{@render brandMark()} memona</div>
       <h1 id="login-title">Masuk</h1>
       <p class="connection">Ruang pribadi dan tim</p>
@@ -317,7 +317,7 @@
     </section></main>
   {:else}
     <div class="admin-shell" class:with-roots={roots && view==='notes' && !editing}>
-      {#if !(roots && view==='notes' && !editing) && view!=='graph'}<PhaserSpace />{/if}
+      {#if !(roots && view==='notes' && !editing) && view!=='graph'}<ThreeSpace />{/if}
       <main id="main" class="admin-workspace" tabindex="-1" bind:this={main!}>
         <div class="admin-topbar">
           <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>

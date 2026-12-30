@@ -4,7 +4,9 @@
 
 Halaman Memori di `/` dan `/workspace` membuka Roots. Setiap halaman grafik memuat hingga empat cabang kategori, dengan arsip terpisah bila tersedia. Titik mewakili sampel; panel kiri menampilkan semua hasil yang dimuat (maksimal 500). Pencarian lokal mencakup judul, proyek, cuplikan, sumber, dan status. Gunakan **Daftar** untuk operasi massal dan filter lanjutan admin. Knowledge Graph tetap menampilkan relasi, sedangkan animasi Roots menggambarkan pengelompokan, bukan lalu lintas MCP langsung.
 
-Build Vite memerlukan distribusi lokal Phaser 4.3.0, Motion 12.23.24 dan lisensinya di `docs/mockups/motion-assets/`. `frontend/roots-assets.ts` mengemas tekstur awal Phaser sebagai PNG satu origin agar sesuai CSP. Tidak perlu CDN. Untuk memeriksa perubahan, buka kedua dashboard, pilih kategori dan titik, periksa isi serta revisi, pindahkan catatan uji, lalu muat ulang dan cocokkan dengan Daftar. Ulangi dengan workspace lain dan preferensi pengurangan gerakan.
+Roots dan latar orbit memakai Three.js yang dikemas Vite dari dependensi lokal. Titik 3D dan sinyal bergerak mengikuti koordinat serat yang digambar sekali per perubahan tata letak atau pilihan. Label tetap berupa tombol HTML. Saat WebGL 2 tidak tersedia, Roots menampilkan peta statis yang tetap bisa dipilih. Untuk memeriksa perubahan, buka kedua dashboard, pilih kategori dan titik, periksa isi serta revisi, pindahkan catatan uji, lalu muat ulang dan cocokkan dengan Daftar. Ulangi dengan workspace lain dan preferensi pengurangan gerakan.
+
+Untuk mencoba tanpa server, buka [demo Three.js](mockups/memona-roots-three.html). Data contoh hanya ada di halaman tersebut dan kembali ke kondisi awal saat dimuat ulang. Bangun ulang demo dari root repositori dengan `node frontend/mockups/roots-three/build.mjs` setelah dependensi frontend tersedia.
 
 ## Arsitektur
 

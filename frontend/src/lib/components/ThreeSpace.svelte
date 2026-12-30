@@ -1,7 +1,6 @@
 <script lang="ts">
   import {onMount} from 'svelte';
-  import {loadRoots} from '../roots-loader';
-  import {space} from '../space.js';
+  import type {space} from '../space.js';
   import Icon from './Icon.svelte';
   let {login=false}:{login?:boolean}=$props();
   let host:HTMLDivElement;
@@ -12,7 +11,9 @@
     let gone=false;
     function preference(){paused=motion.matches;}
     motion.addEventListener('change',preference);
-    loadRoots().then(()=>{if(!gone)engine=space(window.Phaser,host,paused);}).catch(()=>{});
+    void import('../space.js').then(({space})=>{
+      if(!gone)engine=space(host,()=>{engine?.destroy();engine=undefined;});
+    }).catch(()=>{/* The decorative background is optional. */});
     return ()=>{gone=true;motion.removeEventListener('change',preference);engine?.destroy();};
   });
   $effect(()=>engine?.pause(paused));

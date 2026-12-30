@@ -3,8 +3,8 @@
   import {MediaQuery} from 'svelte/reactivity';
   import {shortDate,statusLabel,type Category,type Note,type ChangeCategory} from '../types';
   import {categoryTree} from '../category-tree';
-  import {createRoots,rootLayout,type Branch,type Scene} from '../roots.js';
-  import {loadRoots} from '../roots-loader';
+  import {rootLayout,paintRoots,type Branch} from '../roots.js';
+  import type {ThreeRootsScene} from '../three-roots-renderer';
   import Icon from './Icon.svelte';
   import Categories from './Categories.svelte';
   import './memory-roots.css';
@@ -31,7 +31,7 @@
   let playing=$state(!reduced.matches), failed=$state(false);
   let host:HTMLDivElement, search:HTMLInputElement;
   let preview=$state<HTMLElement>(), chosen=$state('');
-  let width=$state(0), height=$state(0), scene=$state.raw<Scene>();
+  let width=$state(0), height=$state(0), scene=$state.raw<ThreeRootsScene>();
   const hits=$derived.by(()=>{
     const q=query.trim().toLocaleLowerCase();
     return !q?notes:notes.filter(n=>[n.title,n.project,n.content,n.source,n.status].some(t=>t?.toLocaleLowerCase().includes(q)));
@@ -82,7 +82,7 @@
     if(link){query='';filter='';}
     if(!files.includes(n))filter='';
     chosen=n.id;reveal(n);drawer=floatingInfo.current?'info':'';onopen(n);
-    tick().then(()=>{if(preview && !reduced.matches)window.Motion?.animate(preview,{opacity:[.45,1]},{duration:.2});});
+    tick().then(()=>{if(!reduced.matches)preview?.animate({opacity:[.45,1]},200);});
   }
   function toggle(g:Branch){
     filter=filter===g.key?'':g.key;
@@ -112,21 +112,23 @@
     }
   }
   onMount(()=>{
-    let disposed=false, game:ReturnType<typeof createRoots>|undefined;
+    let disposed=false;
     function motion(){playing=!reduced.matches;}
     reduced.addEventListener('change',motion);
-    loadRoots().then(()=>{
-      if(disposed)return;
-      game=createRoots(window.Phaser,host,s=>{if(!disposed)scene=s;});
-    }).catch(()=>failed=true);
-    return ()=>{disposed=true;reduced.removeEventListener('change',motion);game?.destroy(true);game?.loop.wake();};
+    void import('../three-roots-renderer').then(({createThreeRoots})=>{
+      if(!disposed)scene=createThreeRoots(host,fallback);
+    }).catch(()=>{if(!disposed)fallback();});
+    return ()=>{disposed=true;reduced.removeEventListener('change',motion);scene?.destroy();};
   });
+  function fallback(){
+    scene?.destroy();scene=undefined;failed=true;
+  }
   $effect(()=>{
-    if(scene && width && height)scene.show(layout,focus,active);
+    if(!width || !height || !files.length)return;
+    if(failed)host.replaceChildren(paintRoots(layout,focus,active,true).canvas);
+    else if(scene){try{scene.show(layout,focus,active);}catch{fallback();}}
   });
-  $effect(()=>{
-    if(scene){scene.playing=playing;scene.refresh();}
-  });
+  $effect(()=>scene?.pause(!playing || !files.length || !width || !height));
   $effect(()=>{
     const id=selected?.id;
     if(id)untrack(()=>{
@@ -171,10 +173,10 @@
     </aside>
     <div class="root-center">
       <div class="root-map" bind:clientWidth={width} bind:clientHeight={height}>
-        <div class="fibers" bind:this={host} aria-hidden="true"></div>
+        <div class="fibers" bind:this={host} aria-hidden="true" hidden={!files.length}></div>
         <div class="session" title={scope}><i></i><span>{scope}</span></div>
-        {#if !hits.length || !files.length || failed}
-          <div class="root-empty">{failed?'Animasi tidak tersedia. Gunakan daftar memori.':loading?'Memuat…':!notes.length?'Belum ada memori.': 'Tidak ada hasil.'}
+        {#if !hits.length || !files.length}
+          <div class="root-empty">{loading?'Memuat…':!notes.length?'Belum ada memori.': 'Tidak ada hasil.'}
             {#if filter||query}<button onclick={()=>{filter='';query='';}}>Reset</button>{:else if !notes.length}<button disabled={busy} onclick={onadd}>+ Memori baru</button>{/if}
           </div>
         {:else}

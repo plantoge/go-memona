@@ -3,7 +3,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import Notes from './lib/components/Notes.svelte';
   import MemoryRoots from './lib/components/MemoryRoots.svelte';
-  import PhaserSpace from './lib/components/PhaserSpace.svelte';
+  import ThreeSpace from './lib/components/ThreeSpace.svelte';
   let roots = $state(true);
   function toggleRoots() {
     closeDetail(); roots = !roots;
@@ -433,7 +433,7 @@
 {#if session === 'out'}
   <div class="utility-controls"><PwaControls /><ThemeControls /></div>
   <main id="main" class="login-wrap admin-login" aria-labelledby="login-title" tabindex="-1">
-    <PhaserSpace login />
+    <ThreeSpace login />
     <div class="login-card" data-reveal>
       <div class="brand">{@render brandMark()} memona</div>
       <h1 id="login-title">Masuk</h1>
@@ -447,7 +447,7 @@
   <main id="main" class="admin-login login-wrap" tabindex="-1"><p>Memeriksa sesi…</p></main>
 {:else if session === 'in'}
   <div class="admin-shell" class:with-roots={roots && view==='notes'}>
-    {#if !(roots && view==='notes') && view!=='graph'}<PhaserSpace />{/if}
+    {#if !(roots && view==='notes') && view!=='graph'}<ThreeSpace />{/if}
     <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1" inert={menuOpen} bind:this={main!}>
       <div class="admin-topbar">
         <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>

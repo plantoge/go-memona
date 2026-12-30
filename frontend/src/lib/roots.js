@@ -1,5 +1,5 @@
 // Adapted from docs/mockups/roots-assets/graph.js for live category pages.
-// One coordinate system for the painted fibers, moving Phaser lights and native controls.
+// Shared coordinates for the fiber texture, 3D nodes and native controls.
 export function rootLayout(w, h, groups, selected, stem) {
   const {min, max, abs} = Math;
   const compact = w < 565;
@@ -64,16 +64,17 @@ export function rootLayout(w, h, groups, selected, stem) {
 }
 
 // Cache the detailed light, glow and dust as a texture. Only the signals move each frame.
-function paintRoots(layout, focus, selected, ratio) {
+export function paintRoots(layout, focus, selected, flat=false) {
   const {w,h,source,branches,roots,shoots,compact,phone,short} = layout;
   const {min,max,PI} = Math;
+  const ratio=min(2,window.devicePixelRatio||1,Math.sqrt(2400000/(w*h)));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(w*ratio);
   canvas.height = Math.round(h*ratio);
   const c = canvas.getContext('2d');
   c.scale(ratio,ratio);
   c.lineCap='round';
-  const paths=[], lights=[];
+  const paths=[], nodes=[];
   const scale = min(1.35,max(.7,min(w/820,h/610)));
   let seed=723;
   function random() {
@@ -122,10 +123,13 @@ function paintRoots(layout, focus, selected, ratio) {
     }
   }
   function node(p,r,tone,active=false) {
-    glow(p,r*2.3,tone,.28);
-    const body=c.createRadialGradient(p.x-r*.35,p.y-r*.4,0,p.x,p.y,r);
-    body.addColorStop(0,'#ffffffe6'); body.addColorStop(.35,tone); body.addColorStop(1,tone+'aa');
-    circle(p,r,body,'#ffffff30',.7);
+    nodes.push({p,r,tone});
+    glow(p,r*3.4,tone,active ? .56 : .34);
+    if(flat) {
+      const body=c.createRadialGradient(p.x-r*.35,p.y-r*.4,0,p.x,p.y,r);
+      body.addColorStop(0,'#ffffffe6'); body.addColorStop(.35,tone); body.addColorStop(1,tone+'aa');
+      circle(p,r,body,'#ffffff30',.7);
+    }
     if(active) {
       circle(p,r+3,null,tone+'be',1.15);
       circle(p,r+5,null,tone+'50',.8);
@@ -140,16 +144,18 @@ function paintRoots(layout, focus, selected, ratio) {
     const x=hub.x+sign*rx*(lower ? .88 : 1.01);
     const y=hub.y+ry*(lower && !short ? .56 : -.025);
     c.save(); c.translate(x,y); c.scale(rx/100,ry/100);
-    glow({x:0,y:0},145,color,focused ? .18 : .105);
-    const g=c.createLinearGradient(0,-100,0,100);
-    g.addColorStop(0,color+'03'); g.addColorStop(.3,color+'16'); g.addColorStop(.65,color+'0c'); g.addColorStop(1,color+'28');
-    circle({x:0,y:0},100,g);
-    const edge=c.createLinearGradient(0,-100,0,100);
-    edge.addColorStop(0,color+'08'); edge.addColorStop(.19,color+'bb'); edge.addColorStop(.47,color+'38'); edge.addColorStop(.68,color+'8c'); edge.addColorStop(1,color+'db');
-    c.globalAlpha*=focused ? .95 : .44;
-    c.shadowBlur=focused ? 16 : 12; c.shadowColor=color;
-    c.beginPath(); c.arc(0,0,100,sign<0 ? -1.25 : -2.35,sign<0 ? 3.96 : 2.97);
-    c.strokeStyle=edge; c.lineWidth=focused ? 2.2 : 1.7; c.stroke();
+    glow({x:0,y:0},156,color,focused ? .28 : .16);
+    // Tilted rings and pinpoints define each category without obscuring titles.
+    c.rotate(.36*sign);
+    for(let i=0;i<3;i++) {
+      const a=98+i*9,b=89-i*17;
+      c.beginPath(); c.ellipse(0,0,a,b,0,0,PI*2);
+      c.strokeStyle=color+(focused?'84':i===0?'50':'29'); c.lineWidth=1; c.stroke();
+      for(let j=0;j<48;j++) {
+        const t=random()*PI*2, d=random()*5;
+        circle({x:(a+d)*Math.cos(t),y:(b+d)*Math.sin(t)},.4+random()**4*1.2,color+'8a');
+      }
+    }
     c.restore();
   }
   // Inactive side shoots and the fine gray roots beneath the live session.
@@ -171,11 +177,10 @@ function paintRoots(layout, focus, selected, ratio) {
     stroke(curve,color,1.6*scale); node(p,r*scale,color,active); c.restore();
     if(active) paths.push({curve,tone:color,group,note});
   });
-  const selectedBranch=branches.find(b=>b.group===focus);
   for (const b of branches) {
     const {group,sign,lower,hub,leaves}=b;
     const focused=group===focus,tone=group.tone;
-    const weight=focused ? 4.3 : lower ? 3.05 : 3.45;
+    const weight=focused ? 3.6 : lower ? 2.1 : 2.5;
     const startX=cx+sign*(lower ? 5 : 1)*scale;
     const curve=lower
       ? [startX,sy,cx-sign*.014*w,sy+(hub.y-sy)*.89,hub.x-sign*w*.095,hub.y-h*.104,hub.x,hub.y]
@@ -193,92 +198,12 @@ function paintRoots(layout, focus, selected, ratio) {
       paths.push({curve:path,tone,group,note:leaf.note});
     }
     glow(hub,28*scale,tone,.32);
-    node(hub,8.5*scale,tone);
+    node(hub,11*scale,tone);
     if (focused) {
       circle(hub,16*scale,tone+'17',tone+'cf',1.5);
       circle(hub,22*scale,tone+'13',tone+'89',1.3);
     }
-    lights.push({p:hub,tone,size:focused ? 60 : 46});
   }
   glow(source,36*scale,'#b7e9ff',.4);
-  lights.push({p:source,tone:selectedBranch?.group.tone||'#bcdeff',size:56});
-  return {canvas,paths,lights,scale};
-}
-
-export function createRoots(Phaser,host,ready) {
-  function flare(color) {
-    const image=document.createElement('canvas');
-    image.width=image.height=64;
-    const c=image.getContext('2d');
-    const g=c.createRadialGradient(32,32,0,32,32,32);
-    g.addColorStop(0,'#ffffff'); g.addColorStop(.11,'#eeffff');
-    g.addColorStop(.23,color+'c4'); g.addColorStop(1,color+'00');
-    c.fillStyle=g; c.fillRect(0,0,64,64);
-    return image;
-  }
-  class RootScene extends Phaser.Scene {
-    create() {
-      this.glows=[];this.routes=[];
-      this.elapsed=0;
-      this.playing=false;
-      this.loc=new Phaser.Math.Vector2();
-      this.base=this.add.image(0,0,'__WHITE').setOrigin(0);
-      this.pulses=this.add.container(0,0);
-      ready(this);
-    }
-    light(tone) {
-      if(!this.textures.exists(tone)) this.textures.addCanvas(tone,flare(tone));
-      const sprite=this.add.image(0,0,tone);
-      this.pulses.add(sprite);
-      return sprite;
-    }
-    show(layout,focus,selected) {
-      const {w,h}=layout;
-      const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2400000/(w*h)));
-      const {canvas,paths,lights,scale}=paintRoots(layout,focus,selected,ratio);
-      if (this.w!==w || this.h!==h) {
-        this.w=w;this.h=h;
-        this.scale.resize(canvas.width,canvas.height);
-        this.cameras.main.setZoom(ratio).centerOn(w/2,h/2);
-      }
-      this.base.setTexture('__WHITE');
-      if(this.textures.exists('fibers')) this.textures.remove('fibers');
-      this.textures.addCanvas('fibers',canvas);
-      this.base.setTexture('fibers').setDisplaySize(w,h);
-      this.pulses.removeAll(true);
-      this.glows=lights.map(({p,tone,size})=>this.light(tone).setPosition(p.x,p.y).setDisplaySize(size*scale,size*scale));
-      this.routes=paths.map(({curve,tone,group,note})=>{
-        const path=new Phaser.Curves.CubicBezier(curve);
-        const dots=Array.from({length:4},(_,i)=>this.light(tone).setScale(scale*(.36-i*.047)));
-        return {path,group,note,dots,length:path.getLength(),active:focus===group};
-      });
-      this.refresh();
-    }
-    refresh() {
-      this.frames=2;
-      if(this.game.loop.started && !this.game.loop.running) this.game.loop.wake();
-    }
-    update(_,dt) {
-      if(this.playing) this.elapsed=(this.elapsed+Math.min(dt,80)/1000)%24;
-      const t=this.elapsed;
-      this.glows.forEach((light,i)=>light.setAlpha(.13+.07*Math.sin(t*3+i*2)));
-      for (const {path,group,note,dots,length,active} of this.routes) {
-        const phase=(t+group.id*.91)%4;
-        const index=note ? group.notes.indexOf(note) : 0;
-        const u=note ? (phase-1.52-index%5*.2)/1.38 : phase/1.58;
-        for(let j=0;j<dots.length;j++) {
-          const p=u-j*3/length;
-          const sprite=dots[j];
-          sprite.setVisible(p>=0 && p<=1);
-          if (!sprite.visible) continue;
-          path.getPointAt(p,this.loc);
-          sprite.setPosition(this.loc.x,this.loc.y).setAlpha((1-.14*j)*(active ? 1 : .72));
-        }
-      }
-      if (!this.playing && --this.frames<=0) this.game.loop.sleep();
-    }
-  }
-  return new Phaser.Game({type:Phaser.CANVAS,parent:host,width:host.clientWidth,height:host.clientHeight,
-    transparent:true,banner:false,autoFocus:false,audio:{noAudio:true},input:false,
-    scene:RootScene,fps:{target:30,limit:30}});
+  return {canvas,nodes,paths,scale};
 }
