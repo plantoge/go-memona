@@ -326,17 +326,15 @@
           {#key workspaceID}<KnowledgeGraph menu={oceanMenu} data={graph} projects={[]} loading={loading && view==='graph'} covered={view!=='graph'} projectLoading={false} scoped suspended={!!selected} onrefresh={()=>loadView()} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} />{/key}
       {#if view!=='graph'}
       <OceanDialog title={viewTitle || 'Memori'} {busy} onclose={()=>{if(!editing || confirm('Tutup editor dan buang perubahan yang belum disimpan?'))switchView('graph');}}>
-        <div class="admin-topbar">
+        {#snippet actions()}
           <div class="admin-top-actions">
             <PwaControls />
             <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" onclick={() => loadView()} disabled={loading || busy}><Icon name="refresh" /></button>
             <ThemeControls fallback="system" />
           </div>
-        </div>
-
+        {/snippet}
         {#if !roots || view!=='notes' || editing}
         <header class="workspace-heading admin-page-heading" data-reveal="1">
-          <div><h1>{viewTitle}</h1>{#if user}<p>{user.name || user.email}</p>{/if}</div>
           <div class="workspace-picker"><label for="workspace">Ruang kerja</label>
             <select id="workspace" value={workspaceID} onchange={changeWorkspace} disabled={busy}>
               {#each workspaces as workspace (workspace.id)}<option value={workspace.id}>{workspace.name}{workspace.id === personal?.id ? ' · Pribadi' : ''}</option>{/each}
@@ -382,11 +380,11 @@
           <p class="lead">Buat kunci untuk menghubungkan MCP ke ruang kerja yang dipilih. Token baru hanya ditampilkan sekali.</p><p class="hint">Endpoint MCP: <code>{window.location.origin}/mcp</code>. Project untuk tool MCP: <code>{current?.project || '—'}</code>. Gunakan project ini saat menyimpan atau mencari memori di ruang kerja terpilih.</p><p class="hint">Batas awal: 100 kunci per akun, termasuk kunci yang dicabut.</p>
           {#if token}<section class="panel token-panel" aria-label="Token kunci baru"><h2>Salin token sekarang</h2><p>Jangan bagikan token ini. Setelah ditutup, token tidak dapat ditampilkan kembali.</p><code>{token}</code><button type="button" class="quiet" onclick={dismissToken}>Saya sudah menyimpan token</button></section>{/if}
           <form class="panel form-grid" onsubmit={createKey}><h2>Kunci baru</h2><label>Nama kunci<input required maxlength="100" bind:value={keyName}></label><DatePicker label="Kedaluwarsa (opsional)" bind:value={keyExpiry} /><fieldset class="wide"><legend>Izin</legend>{#each ['read', 'write'] as permission}<label class="pilihan"><input type="checkbox" class="cek" checked={keyPermissions.includes(permission)} onchange={() => togglePermission(permission)}>{permission}</label>{/each}</fieldset><div class="form-actions"><button class="button primary" type="submit" disabled={busy || !keyPermissions.length}>Buat kunci</button></div></form>
-          <h2>Kunci Anda</h2>{#if !loading && listedKeys.length === 0}<p class="empty">Belum ada kunci yang belum dicabut.</p>{/if}
+          <h2>Kunci Anda</h2>{#if !loading && listedKeys.length === 0}<p class="empty">Tidak ada kunci yang tersedia.</p>{/if}
           <div class="key-list" aria-busy={loading}>{#if loading}<p class="empty">Memuat kunci akses…</p>{:else}{#each listedKeys as key (key.id)}<details class="workspace-key-row"><summary><span class="key-row-name">{key.name}</span><span class="badge key-row-status" class:revoked={!keyIsActive(key)}>{keyStatus(key)}</span></summary><div class="workspace-key-details"><p class="hint"><code>{key.prefix || key.id}</code> · {key.permissions.join(', ')}</p><p class="hint">Ruang kerja: {workspaces.find(w => w.id === key.workspace_id)?.name || key.workspace_id}</p><p class="hint">Kedaluwarsa: {key.expires_at ? date(key.expires_at) : 'Tidak ditentukan'}. Status aktif bukan berarti online.</p><button type="button" class="danger" onclick={() => revoke(key)} disabled={busy}>Cabut akses</button></div></details>{/each}{/if}</div>
         {:else}
-          <div class="two-columns"><section class="panel"><h2>Buat tim</h2><p class="hint">Pisahkan pengetahuan bersama dari ruang pribadi. Batas awal: 10 tim yang dibuat per akun.</p><form class="form-grid" onsubmit={createTeam}><label>Nama tim<input required maxlength="100" bind:value={teamName}></label><button type="submit" class="button primary" disabled={busy}>Buat tim</button></form></section>
-          <section class="panel"><h2>Undang anggota</h2>{#if canInvite}<p class="hint">Tambahkan undangan dalam aplikasi untuk alamat Google anggota tim {current?.name}; email otomatis belum dikirim.</p><form class="form-grid" onsubmit={invite}><label>Alamat email<input type="email" required autocomplete="email" bind:value={inviteEmail}></label><button type="submit" class="button primary" disabled={busy}>Buat undangan</button></form>{:else}<p class="hint">Pilih tim yang Anda kelola untuk mengundang anggota.</p>{/if}</section></div>
+          <div class="two-columns"><section class="panel"><h2>Buat tim</h2><p class="hint">Maksimal 10 tim per akun.</p><form class="form-grid" onsubmit={createTeam}><label>Nama tim<input required maxlength="100" bind:value={teamName}></label><button type="submit" class="button primary" disabled={busy}>Buat tim</button></form></section>
+          <section class="panel"><h2>Undang anggota</h2>{#if canInvite}<p class="hint">Undangan tim {current?.name} hanya muncul di aplikasi.</p><form class="form-grid" onsubmit={invite}><label>Alamat email<input type="email" required autocomplete="email" bind:value={inviteEmail}></label><button type="submit" class="button primary" disabled={busy}>Buat undangan</button></form>{:else}<p class="hint">Pilih tim yang Anda kelola untuk mengundang anggota.</p>{/if}</section></div>
           <h2>Undangan untuk Anda</h2>{#if !loading && invitations.length === 0}<p class="empty">Tidak ada undangan.</p>{/if}
           <ul class="item-list">{#each invitations as invitation (invitation.id)}<li class="item-row"><div><strong>{invitation.workspace_name}</strong><span>{invitation.email}{invitation.status ? ` · ${invitation.status}` : ''}</span></div>{#if !invitation.status || invitation.status === 'pending'}<button type="button" class="button" onclick={() => accept(invitation.id)} disabled={busy}>Terima</button>{/if}</li>{/each}</ul>
         {/if}

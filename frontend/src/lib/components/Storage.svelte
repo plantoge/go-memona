@@ -7,7 +7,7 @@
 
 <section aria-labelledby="storage-heading" aria-busy={loading} class="stack">
   <div class="section-heading"><h2 id="storage-heading">Kesehatan penyimpanan</h2><button class="secondary" type="button" disabled={loading} onclick={onrefresh}><Icon name="refresh" />Periksa ulang</button></div>
-  <p class="muted">Pemeriksaan read-only. Tidak ada file yang diperbaiki, dihapus, atau ditulis untuk uji coba. Khusus administrator; bukan pemeriksaan SQLite atau jaminan backup.</p>
+  <p class="muted">Hanya memeriksa berkas. SQLite dan cadangan tidak diperiksa.</p>
   {#if loading}
     <p class="empty-state" role="status">Memeriksa penyimpanan…</p>
   {:else if report}

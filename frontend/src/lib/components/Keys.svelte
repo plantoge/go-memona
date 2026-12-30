@@ -136,7 +136,7 @@
     <div class="section-heading"><div class="heading-with-icon"><Icon name="server" /><h2 id="endpoint-heading">Endpoint MCP</h2></div><span class="badge">Streamable HTTP</span></div>
     <label for="mcp-endpoint">URL server</label>
     <div class="endpoint-field"><input id="mcp-endpoint" bind:this={endpointField!} value={endpoint} readonly spellcheck="false" aria-describedby="endpoint-hint" placeholder="Endpoint belum tersedia"><button type="button" class="secondary" disabled={!endpoint} onclick={copyEndpoint}><Icon name="copy" /><span>Salin endpoint</span></button></div>
-    <p id="endpoint-hint" class="hint">Gunakan transport Streamable HTTP di klien MCP dan header Authorization: Bearer &lt;token&gt;. Endpoint bukan halaman web.</p>
+    <p id="endpoint-hint" class="hint">Header: <code>Authorization: Bearer &lt;token&gt;</code></p>
     {#if endpointFeedback}<p class="hint" role="status">{endpointFeedback}</p>{/if}
   </section>
 

@@ -55,7 +55,7 @@
 
 <form class="note-editor" onsubmit={save} aria-busy={busy}>
   <h3 tabindex="-1" bind:this={editorHeading!}>{note ? 'Edit isi memori' : 'Buat memori'}</h3>
-   <p class="hint" id={`${uid}-help`}>{note ? 'Jenis pilihan Anda dan relasi dipertahankan; setiap simpan menambah revisi. Pindahkan jenis melalui daftar memori.' : 'Catatan baru masuk hub. Simpan isi lengkap sebagai Markdown; pindahkan ke jenis pilihan Anda setelah menyimpan.'}</p>
+   <p class="hint" id={`${uid}-help`}>{note ? 'Menyimpan akan menambah revisi.' : 'Tulis dalam Markdown. Catatan baru masuk hub.'}</p>
   {#if note?.kind === 'skill' && note.status === 'active'}<p class="hint">Mengedit skill yang dipublikasikan akan mengembalikannya menjadi draf untuk ditinjau kembali.</p>{/if}
   {#if Object.keys(errors).length || failure}
     <div class="inline-error" role="alert" tabindex="-1" bind:this={errorBox!}>

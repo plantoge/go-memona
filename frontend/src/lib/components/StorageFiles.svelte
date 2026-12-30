@@ -8,12 +8,12 @@
 </script>
 <section class="stack storage-files" aria-labelledby="storage-files-heading" aria-busy={loading}>
   <div class="section-heading"><h2 id="storage-files-heading">File catatan memori</h2><button type="button" class="secondary" disabled={loading} onclick={onrefresh}>Muat ulang daftar</button></div>
-  <p class="muted">Lokasi di server Memona, bukan di perangkat browser. Daftar baca-saja mencakup file Markdown seluruh proyek, histori, dan arsip. Akun dan API key tidak ditampilkan.</p>
+  <p class="muted">Berkas Markdown di server, termasuk riwayat dan arsip semua proyek.</p>
   {#if loading}<p role="status">Memuat daftar file…</p>
   {:else if error}<p role="alert" class="inline-error">{error}</p>
   {:else if report}
     <dl class="paths"><dt>Root data</dt><dd><code>{report.root_directory}</code></dd><dt>Direktori semua catatan</dt><dd><code>{report.notes_directory}</code></dd></dl>
-    <p class="hint">Pola file: <code>notes/&lt;ID catatan&gt;/&lt;nomor revisi&gt;.md</code>. Setiap revisi disimpan sebagai file terpisah. Jangan mengubah atau menghapus histori langsung dari disk.</p>
+    <p class="hint">Jangan mengubah atau menghapus histori langsung dari disk.</p>
     {#if !report.complete}<p class="inline-error">Pemindaian halaman tidak lengkap atau ditemukan file yang tidak aman; daftar ini bukan inventaris lengkap.</p>{/if}
     {#if Object.keys(report.issues).length}<ul>{#each Object.entries(report.issues) as [code, count]}<li>{issueLabel(code)}: {count}</li>{/each}</ul>{/if}
     {#if report.files.length}

@@ -441,20 +441,16 @@
       <Graph menu={oceanMenu} onrefresh={refresh} data={graph} {projects} loading={loading && view==='graph'} covered={view!=='graph'} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
       {#if view!=='graph'}
       <OceanDialog title={titles[view]} busy={navLocked} onclose={()=>switchView('graph')}>
-        <div class="admin-topbar">
-        <div class="admin-top-actions">
+        {#snippet actions()}
+          <div class="admin-top-actions">
           <PwaControls />
           <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" disabled={loading || detailLoading || navLocked} onclick={refresh}><Icon name="refresh" /></button>
           <ThemeControls />
         </div>
-      </div>
-
-        {#if !roots || view!=='notes'}
+        {/snippet}
+        {#if collectionView && (!roots || view!=='notes')}
       <header class="admin-page-heading" data-reveal="1">
         {#if view==='notes'}<button class="secondary" disabled={navLocked} onclick={toggleRoots}>Memory Roots</button>{/if}
-        <div><h1>{titles[view]}</h1>
-          {#if collectionView}<p>{loading ? 'Memuat daftar…' : error ? 'Daftar belum tersedia.' : `${notes.length} ${view === 'skills' ? 'skill' : 'memori'} di ${new Set(notes.map(note => note.project)).size} proyek`}</p>{/if}
-        </div>
         {#if collectionView}<button type="button" class="primary new-note" aria-haspopup="dialog" disabled={navLocked} onclick={() => { error = ''; creating = true; }}><Icon name="plus" /><span>Memori baru</span></button>{/if}
       </header>
       {/if}
@@ -482,7 +478,7 @@
       {:else if view === 'keys'}
         <Keys {keys} {keyUsage} {loading} {saving} {token} {endpoint} {error} {latestKeyID} projectOptions={projects} oncreate={createKey} onrevoke={revokeKey} ondismiss={() => { token = ''; status = 'Token ditutup dan tidak dapat ditampilkan kembali.'; }} onstatus={message => status = message} />
         <nav aria-label="Halaman kunci API" class="actions"><button type="button" class="secondary" disabled={loading || saving || !!token || !keyCursors.length} onclick={() => changeKeyPage(false)}>Sebelumnya</button><button type="button" class="secondary" disabled={loading || saving || !!token || !keyNext} onclick={() => changeKeyPage(true)}>Berikutnya</button></nav>
-        <p class="hint">Maksimal 50 key per halaman. Muat ulang untuk melihat key baru. Pemilihan pengganti rotasi memerlukan key pengganti pada halaman yang dimuat; key yang tidak terlihat bukan berarti dicabut.</p>
+        <details><summary>Rotasi kunci dan halaman</summary><p>Pilih pengganti dari halaman aktif (maksimal 50 kunci). Muat ulang untuk melihat kunci baru.</p></details>
       {:else if view === 'projects'}
         <Projects entries={registry} knownSlugs={projects} {loading} saving={registrySaving} onsave={saveProject} />
       {:else if view === 'storage'}
@@ -490,7 +486,7 @@
         <ClearMemories busy={navLocked || loading} onclear={clearMemories} />
         <StorageFiles report={storageFiles} loading={filesLoading} error={filesError} onrefresh={() => { void loadStorageFiles(); }} onpage={changeFilePage} hasPrevious={fileCursors.length > 0} />
       {:else}
-        <section aria-labelledby="activity-heading"><h2 id="activity-heading">Aktivitas</h2><div class="stack" aria-busy={loading}>
+        <section aria-label="Aktivitas"><div class="stack" aria-busy={loading}>
           {#if loading}<p class="empty-state">Memuat aktivitas…</p>{:else}{#each activity as entry}<article class="activity-item"><p class="activity-time">{date(entry.time)}</p><h3>{entry.action}</h3><p class="muted">Pelaku: {entry.actor || '—'} · Target: {entry.target || '—'}</p></article>{:else}<p class="empty-state">Belum ada aktivitas yang tercatat.</p>{/each}{/if}
         </div></section>
       {/if}

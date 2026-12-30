@@ -32,8 +32,8 @@
 </script>
 
 <section aria-labelledby="projects-heading">
-  <div class="section-heading"><div><h2 id="projects-heading">Proyek</h2><p class="muted">Satu slug yang stabil untuk beberapa mesin dan worktree.</p></div><button type="button" class="primary" disabled={busy || loading} onclick={() => open()}>Daftarkan proyek</button></div>
-  <p class="hint">Registry hanya metadata. Alias tidak memperluas scope key; arsip proyek tidak mengarsipkan catatan atau mencabut key. Tidak ada pemindaian lokasi otomatis.</p>
+  <div class="section-heading"><h2 id="projects-heading">Daftar proyek</h2><button type="button" class="primary" disabled={busy || loading} onclick={() => open()}>Daftarkan proyek</button></div>
+  <details><summary>Alias dan pengarsipan</summary><p>Alias tidak mengubah izin kunci. Mengarsipkan proyek tidak mengarsipkan catatan atau mencabut kunci.</p></details>
   <div class="filters"><label>Cari proyek<input bind:value={query} maxlength="200" placeholder="Nama, slug atau alias"></label><label class="pilihan"><input type="checkbox" role="switch" class="sakelar" bind:checked={showArchived}> <span>Sertakan proyek diarsipkan</span></label></div>
   <div class="stack" aria-busy={loading}>
     {#if loading}<p role="status">Memuat proyek…</p>{:else}

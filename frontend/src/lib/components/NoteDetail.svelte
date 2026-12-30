@@ -109,9 +109,9 @@
 </script>
 
 {#snippet notices(note: Note)}
-    {#if note.is_project_summary}<p class="badge">Ringkasan proyek · diprioritaskan dalam konteks</p>{/if}
-    {#if note.needs_review}<p class="inline-error" role="status">Perlu ditinjau: penulis menandai keraguan atau review yang belum selesai. Jangan anggap status terverifikasi sebagai penyelesaian keraguan ini.</p>{/if}
-    {#if note.verified_at}<p class="hint">Waktu verifikasi yang dinyatakan penulis: {date(note.verified_at)}. Bukan pemeriksaan otomatis.</p>{/if}
+    {#if note.is_project_summary}<p class="badge">Ringkasan proyek</p>{/if}
+    {#if note.needs_review}<p class="inline-error" role="status">Penulis meminta peninjauan, meski statusnya terverifikasi.</p>{/if}
+    {#if note.verified_at}<p class="hint">Verifikasi oleh penulis: {date(note.verified_at)}.</p>{/if}
     {#if note.is_testing}<p class="badge">Testing / sintetis · tidak dimasukkan ke context default</p>{/if}
     {#if note.connections?.superseded_by?.length}<p class="inline-error" role="status">Catatan ini sudah digantikan. Lihat penggantinya di bagian relasi; catatan ini tidak dimasukkan ke get_context.</p>{/if}
 {/snippet}
