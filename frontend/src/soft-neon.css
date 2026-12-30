@@ -53,31 +53,31 @@
 
 :root[data-ui="soft-neon"]:not([data-theme="light"]) {
   color-scheme: dark;
-  --bg: #100d19;
-  --surface: #1c172b;
-  --surface-2: #251d38;
-  --ink: #ede9fe;
-  --muted: #a69db9;
-  --metadata: #9187a5;
-  --line: #352c48;
-  --input-line: #75658e;
-  --accent: #a78bfa;
+  --bg: #021e34;
+  --surface: #101f2c;
+  --surface-2: #1c3040;
+  --ink: #e7f6f7;
+  --muted: #b0c6cc;
+  --metadata: #a6bec7;
+  --line: #2b4451;
+  --input-line: #648590;
+  --accent: #83ead6;
   --accent-ink: var(--accent);
-  --accent-hover: #c4b5fd;
-  --accent-active: #8b5cf6;
-  --on-accent: #100d19;
-  --highlight: #f472b6;
-  --highlight-hover: #f9a8d4;
-  --pale: #2f2748;
+  --accent-hover: #a1f3de;
+  --accent-active: #51cbb9;
+  --on-accent: #021e34;
+  --highlight: #76dce8;
+  --highlight-hover: #a1f3ed;
+  --pale: #194440;
   --code: var(--surface-2);
   --danger: #ffafc0;
   --danger-bg: #3a2130;
   --danger-line: #986176;
-  --glow-a: #31294a;
-  --glow-b: #301b2f;
-  --ring: #c084fc;
+  --glow-a: #053249;
+  --glow-b: #021e34;
+  --ring: #83ead6;
   --success: #34d399;
-  --testing-bg: #362340;
+  --testing-bg: #143944;
   --testing-ink: var(--highlight-hover);
   --shadow: 0 8px 32px rgb(0 0 0 / .25);
   --primary-background: linear-gradient(135deg, var(--accent), var(--highlight));
@@ -90,11 +90,11 @@
   --glass-edge: inset 0 0 0 1px rgb(255 255 255 / .06);
   font-weight: 370;
   line-height: 1.6;
-  --graph-edge: #75658e;
+  --graph-edge: #648590;
   --graph-supersedes: #d89a62;
 }
 
-[data-ui="soft-neon"] body { background: radial-gradient(ellipse at 0 7%, var(--glow-a), transparent 41%), radial-gradient(ellipse at 9% 100%, var(--glow-b), transparent 35%), var(--bg); background-attachment: fixed; }
+[data-ui="soft-neon"] body { background: var(--bg); }
 [data-ui="soft-neon"] button { transition: scale var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out), filter var(--dur-2) var(--ease-out); }
 [data-ui="soft-neon"] button:active:not(:disabled) { scale: .97; }
 [data-ui="soft-neon"] a:not(.primary) { color: var(--highlight); }

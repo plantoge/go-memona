@@ -1,6 +1,6 @@
 /* Only public offline resources are cached. Never cache app HTML, API or auth. */
 const CACHE_PREFIX = 'memona-public-offline-';
-const CACHE_NAME = CACHE_PREFIX + 'fdd56b5ec6814488';
+const CACHE_NAME = CACHE_PREFIX + '3796b88a4e2823af';
 const OFFLINE_FILES = ['/offline.html', '/pwa/offline.css', '/pwa/offline.js', '/pwa/icon-192.png'];
 const NAVIGATIONS = new Set(['/', '/index.html', '/workspace', '/workspace/']);
 

@@ -244,7 +244,7 @@
   .knowledge .graph-frame {position:absolute;inset:0;height:100%!important;min-height:0!important;border:0;border-radius:0;
     background:#021e34}
   .graph-frame::before{content:'';position:absolute;inset:calc(62px + env(safe-area-inset-top)) 0 0;pointer-events:none;
-    background:url('../ocean-depths.svg') center / 100% 100% no-repeat}
+    background:url('../ocean-depths.svg?no-inline') center / 100% 100% no-repeat}
   .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(9px + env(safe-area-inset-top)) clamp(12px,3vw,54px) 9px;background:#03121ca3;backdrop-filter:blur(16px);border-bottom:1px solid #aaffff14}
   .graph-header h2{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:1.25rem;letter-spacing:-.04em}
   h2 :global(svg){color:var(--accent);width:29px;height:29px}
