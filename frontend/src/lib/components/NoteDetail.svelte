@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { animate } from 'motion';
   import { date, shortDate, kindLabels, statusLabel, type Note, type NoteDetail, type ConnectionInput } from '../types';
   import { connectionInput } from '../connections';
   import DocumentEditor from './DocumentEditor.svelte';
@@ -97,7 +98,14 @@
     section = 'relations';
     relationButton?.focus();
   }
-  onMount(() => { if (!embedded) dialog?.showModal(); });
+  onMount(() => {
+    if (embedded || !dialog) return;
+    dialog.showModal();
+    if (contentFirst && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const animation = animate(dialog, { opacity: [0,1], scale: [.97,1] }, { duration: .22 });
+      return () => animation.stop();
+    }
+  });
 </script>
 
 {#snippet notices(note: Note)}
@@ -238,7 +246,7 @@
   </section>
   {#if detail}<Constellation note={detail.note} {recent} disabled={busy} {onopen} onrelations={showRelations} />{/if}
 {:else}
-  <dialog bind:this={dialog!} aria-labelledby="detail-title" onclose={onclose} oncancel={(event) => { if (saving) event.preventDefault(); }}>
+  <dialog class:ocean-reader={contentFirst} bind:this={dialog!} aria-labelledby="detail-title" onclose={onclose} oncancel={(event) => { if (saving) event.preventDefault(); }}>
     <div class="dialog-top"><span class="dialog-kind">Detail memori</span><button type="button" class="secondary" disabled={saving} onclick={() => dialog?.close()}>Tutup</button></div>
     <h2 id="detail-title" tabindex="-1" bind:this={heading!}>{detail?.note.title || 'Detail memori'}</h2>
     {@render headingStatus()}
@@ -277,4 +285,4 @@
   td pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
   .changed td { border-inline-start-width: 3px; }
   .change-label { font-size: .8rem; }
-</style>
+dialog.ocean-reader{width:min(660px,94vw);max-height:78dvh;margin:auto;border-radius:20px}dialog.ocean-reader::backdrop{background:#020d1666;backdrop-filter:blur(2px)}</style>

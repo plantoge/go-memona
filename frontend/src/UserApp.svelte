@@ -31,7 +31,7 @@
   import { keyIsActive, keyStatus, visibleKeys } from './lib/key-list';
   import { splitWorkspaces, notePath, expiryValue, type Workspace, type Invitation, type UserKey } from './user-contract';
   type View = 'notes' | 'graph' | 'keys' | 'teams';
-  const views = [{ id: 'notes', label: 'Memori', short: 'Memori', icon: 'notes' }, { id: 'graph', label: 'Knowledge Graph', short: 'Graf', icon: 'graph' }, { id: 'keys', label: 'Kunci MCP', short: 'Kunci MCP', icon: 'key' }, { id: 'teams', label: 'Tim & undangan', short: 'Tim', icon: 'projects' }] as const;
+  const views = [{ id: 'notes', label: 'Memori', short: 'Memori', icon: 'notes' }, { id: 'graph', label: 'Ocean View', short: 'Ocean', icon: 'graph' }, { id: 'keys', label: 'Kunci MCP', short: 'Kunci MCP', icon: 'key' }, { id: 'teams', label: 'Tim & undangan', short: 'Tim', icon: 'projects' }] as const;
   type NoteInput = { workspace_id: string; kind: string; title: string; content: string; status: string; source: string };
   const blankNote = (): NoteInput => ({ workspace_id: '', kind: 'hub', title: '', content: '', status: 'unverified', source: '' });
 
@@ -40,7 +40,7 @@
   let personal = $state<Workspace | null>(null);
   let teams = $state<Workspace[]>([]);
   let workspaceID = $state('');
-  let view = $state<View>('notes');
+  let view = $state<View>('graph');
   let notes = $state<Note[]>([]);
   let graph = $state<GraphData>(EMPTY_GRAPH);
   let graphQuery = $state('');
@@ -316,7 +316,7 @@
       <p class="hint"><a href="/">Masuk sebagai administrator</a></p>
     </section></main>
   {:else}
-    <div class="admin-shell" class:with-roots={roots && view==='notes' && !editing}>
+    <div class="admin-shell" class:ocean-home={view === 'graph'} class:with-roots={roots && view==='notes' && !editing}>
       {#if !(roots && view==='notes' && !editing) && view!=='graph'}<ThreeSpace />{/if}
       <main id="main" class="admin-workspace" tabindex="-1" bind:this={main!}>
         <div class="admin-topbar">
@@ -373,10 +373,15 @@
            <ul class="item-list">{#each notes.filter(n => !categoryFilter || (n.category || 'hub') === categoryFilter) as note (note.id)}<li class="memory-list-row" class:memory-picked={picked.includes(note.id)}><label class="pilihan memory-row-check"><input class="cek" type="checkbox" bind:group={picked} value={note.id} disabled={busy} /><span class="sr-only">Pilih {note.title}</span></label><button type="button" class="item-button" onclick={() => openNote(note)}><strong>{note.title}</strong><span>{typesTree.path(note.category || 'hub') || note.category || 'hub'} · {statusLabel(note.status)} · {date(note.updated_at)}</span></button></li>{/each}</ul>
           {/if}
         {:else if view === 'graph'}
-          <p class="lead">Jelajahi hubungan eksplisit antarmemori di {current?.name || 'ruang kerja ini'}. Hanya catatan aktif dalam ruang kerja ini yang ditampilkan.</p>
-          {#if selected}<article class="panel note-detail" aria-label="Detail memori"><div class="section-head"><div><p class="note-caption">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div><button type="button" class="secondary" onclick={() => selected = null}>Tutup</button></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p>{@render fullContentNotice(selected)}<pre class="note-body">{selected.content}</pre><button type="button" class="secondary" onclick={() => { view = 'notes'; startNote(selected!); }} disabled={busy}>Sunting di Memori</button></article>{/if}
-          <div class="user-graph">{#key workspaceID}<KnowledgeGraph data={graph} projects={[]} {loading} projectLoading={false} scoped suspended={!!selected} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} />{/key}</div>
-          {#if graph.truncated}<p class="hint" role="status">Graph dibatasi. Persempit pencarian untuk melihat catatan lain.</p>{/if}
+          {#snippet oceanMenu()}
+            <label>Ruang kerja<select value={workspaceID} onchange={changeWorkspace} disabled={busy}>{#each workspaces as workspace}<option value={workspace.id}>{workspace.name}</option>{/each}</select></label>
+            <button type="button" disabled={busy} onclick={()=>switchView('keys')}>MCP Server</button>
+            <button type="button" disabled={busy} onclick={()=>switchView('teams')}>Tim & undangan</button>
+            <button type="button" disabled={busy||loading} onclick={()=>loadView()}>Muat ulang</button>
+            <button type="button" disabled={busy} onclick={logout}>Keluar</button>
+          {/snippet}
+          {#if selected}<MemoryModal title="Detail memori" closeLabel="Tutup memori" compact onclose={()=>selected=null}>{#snippet children()}{#if selected}<article class="panel note-detail" aria-label="Detail memori"><div class="section-head"><div><p class="note-caption">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p>{@render fullContentNotice(selected)}<pre class="note-body">{selected.content}</pre><button type="button" class="secondary" onclick={() => { view = 'notes'; startNote(selected!); }} disabled={busy}>Sunting di Memori</button></article>{/if}{/snippet}</MemoryModal>{/if}
+          {#key workspaceID}<KnowledgeGraph menu={oceanMenu} data={graph} projects={[]} {loading} projectLoading={false} scoped suspended={!!selected} onnotes={()=>switchView('notes')} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} />{/key}
         {:else if view === 'keys'}
           <p class="lead">Buat kunci untuk menghubungkan MCP ke ruang kerja yang dipilih. Token baru hanya ditampilkan sekali.</p><p class="hint">Endpoint MCP: <code>{window.location.origin}/mcp</code>. Project untuk tool MCP: <code>{current?.project || '—'}</code>. Gunakan project ini saat menyimpan atau mencari memori di ruang kerja terpilih.</p><p class="hint">Batas awal: 100 kunci per akun, termasuk kunci yang dicabut.</p>
           {#if token}<section class="panel token-panel" aria-label="Token kunci baru"><h2>Salin token sekarang</h2><p>Jangan bagikan token ini. Setelah ditutup, token tidak dapat ditampilkan kembali.</p><code>{token}</code><button type="button" class="quiet" onclick={dismissToken}>Saya sudah menyimpan token</button></section>{/if}

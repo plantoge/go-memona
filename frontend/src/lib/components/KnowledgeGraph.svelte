@@ -1,31 +1,39 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import { threeGraphLayout } from '../three-graph-layout';
+  import { tick, type Snippet } from 'svelte';
+  import { animate } from 'motion';
   import { graphQuality } from '../graph-quality';
   import { kindLabels, type GraphData } from '../types';
-  import ThreeGraphCanvas from './ThreeGraphCanvas.svelte';
+  import OceanCanvas from './OceanCanvas.svelte';
   import Icon from './Icon.svelte';
 
-  let { data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen }: {
-    data: GraphData; projects: string[]; loading: boolean; projectLoading: boolean; suspended?: boolean; scoped?: boolean;
+  let { menu, onnotes, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen }: {
+    menu: Snippet; onnotes: () => void; data: GraphData; projects: string[]; loading: boolean; projectLoading: boolean; suspended?: boolean; scoped?: boolean;
     onsearch: (query: string, project: string, archived: boolean) => void; onopen: (id: string) => void;
   } = $props();
   const uid = $props.id();
+  let graph = $state(false), expanded = $state(false);
+  function enter(el:HTMLElement){
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const a=animate(el,{opacity:[0,1],y:[-8,0]},{duration:.24});
+      return {destroy(){a.stop();}};
+    }
+  }
   let query = $state(''), project = $state(''), archived = $state(false);
   let kind = $state(''), relation = $state('all'), labels = $state(false), paused = $state(false);
   let filtersOpen = $state(false), searchOpen = $state(false);
-  let canvas = $state<ThreeGraphCanvas>();
+  let canvas = $state<OceanCanvas>();
   let filterButton: HTMLButtonElement, filterArea: HTMLDivElement;
-  let searchInput: HTMLInputElement, searchArea: HTMLDivElement;
+  let searchInput = $state<HTMLInputElement>(), searchArea: HTMLDivElement;
   let resultsPanel = $state<HTMLDivElement>();
   let kindInput = $state<HTMLSelectElement>();
 
+  const visible = $derived(new Set(data.nodes.filter(n=>!kind || n.kind===kind).map(n=>n.id)));
   const filtered = $derived({
     ...data,
     nodes: data.nodes.filter(n => !kind || n.kind === kind),
-    edges: data.edges.filter(e => relation === 'all' || e.type === relation),
+    edges: data.edges.filter(e => visible.has(e.from) && visible.has(e.to) && (relation === 'all' || e.type === relation)),
   });
-  const layout = $derived(threeGraphLayout(filtered));
+  const layout = $derived(filtered);
   const lightMode = $derived(graphQuality(layout.nodes.length, layout.edges.length).light);
   const term = $derived(query.trim().toLocaleLowerCase());
   // Search the loaded metadata, independently of the bounded visual layout.
@@ -39,6 +47,7 @@
   }
   function open(id: string) {
     if (!id || loading) return;
+    expanded = false;
     searchOpen = false;
     filtersOpen = false;
     onopen(id);
@@ -46,7 +55,7 @@
   async function toggleFilters() {
     searchOpen = false;
     filtersOpen = !filtersOpen;
-    if (filtersOpen) { await tick(); kindInput?.focus(); }
+    if (filtersOpen) { await tick(); filterArea.querySelector<HTMLButtonElement>('.account button')?.focus(); }
   }
   function closeFilters(restore = false) {
     filtersOpen = false;
@@ -54,14 +63,15 @@
   }
   function key(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
-    if (filtersOpen) { event.preventDefault(); closeFilters(true); }
+    if (expanded) { expanded=false; searchOpen=false; }
+    else if (filtersOpen) { event.preventDefault(); closeFilters(true); }
     else if (suggestions) { event.preventDefault(); searchOpen = false; searchInput?.focus(); }
   }
   function outside(event: PointerEvent) {
     const target = event.target;
     if (!(target instanceof Node)) return;
     if (!filterArea?.contains(target)) filtersOpen = false;
-    if (!searchArea?.contains(target)) searchOpen = false;
+    if (!searchArea?.contains(target)) {searchOpen = false; expanded=false;}
   }
   function leaveSearch(event: FocusEvent) {
     if (!searchArea?.contains(event.relatedTarget as Node | null)) searchOpen = false;
@@ -86,16 +96,19 @@
 <svelte:window onkeydown={key} onpointerdown={outside} />
 
 <section class="knowledge" aria-labelledby={`${uid}-heading`}>
-  <header class="graph-header">
-    <div class="heading">
-      <h2 id={`${uid}-heading`}>Knowledge Graph</h2>
-      <p class="counts" aria-live="polite"><strong>{layout.nodes.length}</strong> catatan <span aria-hidden="true">·</span> <strong>{layout.edges.length}</strong> relasi{#if lightMode}<span class="quality-badge" title="Kualitas render adaptif; seluruh node tetap ditampilkan">Ringan</span>{/if}</p>
-    </div>
+  <header class="graph-header" use:enter>
+    <h2 id={`${uid}-heading`}><Icon name="mark" /><span>memona</span></h2>
+    <nav aria-label="Dunia Memona">
+      <button aria-pressed={!graph} onclick={()=>graph=false}>Ocean<span> View</span></button>
+      <button aria-pressed={graph} onclick={()=>graph=true}>Graph<span> View</span></button>
+      <button onclick={onnotes}>Memori</button>
+    </nav>
     <form class="toolbar" role="search" aria-label="Cari dan filter graph" onsubmit={event => { event.preventDefault(); search(); }}>
       <div class="search-area" bind:this={searchArea} onfocusout={leaveSearch}>
-        <div class="search-field">
+        <button type="button" class="tool-button" aria-label="Cari memori" aria-expanded={expanded} onclick={async()=>{expanded=!expanded;await tick();if(expanded)searchInput?.focus();}}><Icon name="search" /></button>
+        {#if expanded}<div class="search-field" use:enter>
           <label class="sr-only" for={`${uid}-search`}>Cari judul catatan</label>
-          <input id={`${uid}-search`} type="search" bind:this={searchInput} bind:value={query} maxlength="2000" autocomplete="off" placeholder="Cari catatan…" aria-describedby={`${uid}-search-hint`} aria-controls={suggestions ? `${uid}-results` : undefined} oninput={() => { searchOpen = true; filtersOpen = false; }} onfocus={() => { searchOpen = true; filtersOpen = false; }} onkeydown={searchKey} />
+          <input id={`${uid}-search`} type="search" bind:this={searchInput!} bind:value={query} maxlength="2000" autocomplete="off" placeholder="Cari catatan…" aria-describedby={`${uid}-search-hint`} aria-controls={suggestions ? `${uid}-results` : undefined} oninput={() => { searchOpen = true; filtersOpen = false; }} onfocus={() => { searchOpen = true; filtersOpen = false; }} onkeydown={searchKey} />
           <button type="submit" class="tool-button search-submit" aria-label="Cari di server" title="Cari di server (Enter)" disabled={loading}><Icon name="search" /></button>
         </div>
         <span class="sr-only" id={`${uid}-search-hint`}>Tekan Enter untuk mencari di server. Gunakan Tab atau panah bawah untuk membuka hasil judul catatan yang sudah dimuat.</span>
@@ -113,7 +126,24 @@
             <p class="search-hint">Enter di kolom pencarian untuk mencari di server.</p>
           </div>
         {/if}
+        {/if}
       </div>
+      <div class="filter-area" bind:this={filterArea} onfocusout={leaveFilters}>
+        <button type="button" class="tool-button filter-toggle" class:active={filterCount > 0} bind:this={filterButton} aria-label={`Pengaturan dan menu${filterCount ? `, ${filterCount} aktif` : ''}`} title="Pengaturan dan menu" aria-expanded={filtersOpen} aria-controls={`${uid}-filters`} onclick={toggleFilters}>
+          <Icon name="filter" />{#if filterCount}<span class="filter-dot" aria-hidden="true"></span>{/if}
+        </button>
+        {#if filtersOpen}
+          <div class="filter-popover popover" use:enter id={`${uid}-filters`} role="group" aria-labelledby={`${uid}-filter-heading`}>
+            <div class="popover-top"><h3 id={`${uid}-filter-heading`}>Pengaturan</h3><button type="button" class="tool-button" aria-label="Tutup filter" title="Tutup filter" onclick={() => closeFilters(true)}><Icon name="close" /></button></div>
+            <div class="account">{@render menu()}</div>
+    <div class="graph-controls" role="group" aria-label="Kontrol graph">
+      <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
+      <span class="control-divider" aria-hidden="true"></span>
+      <button type="button" class="tool-button" aria-label="Perkecil" title="Perkecil" disabled={loading} onclick={() => canvas?.zoom(.8)}><Icon name="zoom-out" /></button>
+      <button type="button" class="tool-button" aria-label="Perbesar" title="Perbesar" disabled={loading} onclick={() => canvas?.zoom(1.25)}><Icon name="zoom-in" /></button>
+      <button type="button" class="tool-button" aria-label="Reset tampilan graph" title="Reset tampilan graph" disabled={loading} onclick={() => canvas?.reset()}><Icon name="fit" /></button>
+    </div>
+      <p class="counts" aria-live="polite"><strong>{layout.nodes.length}</strong> catatan <span aria-hidden="true">·</span> <strong>{layout.edges.length}</strong> relasi{#if lightMode}<span class="quality-badge" title="Kualitas render adaptif; seluruh node tetap ditampilkan">Ringan</span>{/if}</p>
       {#if !scoped}<label class="project-field">
         <span class="sr-only">Proyek</span>
         <select aria-label="Proyek" value={project} onchange={event => { project = event.currentTarget.value; search(); }} disabled={projectLoading}>
@@ -121,16 +151,9 @@
           {#each projects as p}<option value={p}>{p}</option>{/each}
         </select>
       </label>{/if}
-      <div class="filter-area" bind:this={filterArea} onfocusout={leaveFilters}>
-        <button type="button" class="tool-button filter-toggle" class:active={filterCount > 0} bind:this={filterButton} aria-label={`Filter tampilan${filterCount ? `, ${filterCount} aktif` : ''}`} title="Filter tampilan" aria-expanded={filtersOpen} aria-controls={`${uid}-filters`} onclick={toggleFilters}>
-          <Icon name="filter" />{#if filterCount}<span class="filter-dot" aria-hidden="true"></span>{/if}
-        </button>
-        {#if filtersOpen}
-          <div class="filter-popover popover" id={`${uid}-filters`} role="group" aria-labelledby={`${uid}-filter-heading`}>
-            <div class="popover-top"><h3 id={`${uid}-filter-heading`}>Filter tampilan</h3><button type="button" class="tool-button" aria-label="Tutup filter" title="Tutup filter" onclick={() => closeFilters(true)}><Icon name="close" /></button></div>
             <label class="filter-field">Jenis catatan<select bind:this={kindInput} bind:value={kind}><option value="">Semua jenis</option>{#each Object.entries(kindLabels) as [value, label]}<option {value}>{label}</option>{/each}</select></label>
             <label class="filter-field">Hubungan<select bind:value={relation}><option value="all">Semua hubungan</option><option value="related_to">Terkait ke</option><option value="supersedes">Menggantikan</option></select></label>
-            <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={labels}> <span>Label terdekat (maks. 24–48)</span></label>
+            <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={labels}> <span>Selalu tampilkan label</span></label>
             {#if !scoped}<label class="check pilihan"><input type="checkbox" class="cek" checked={archived} onchange={event => { archived = event.currentTarget.checked; search(); }}> <span>Sertakan arsip</span></label>{/if}
             <button type="button" class="reset-filters" disabled={!filterCount} onclick={resetFilters}>Reset filter</button>
           </div>
@@ -141,29 +164,20 @@
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
-      {#if layout.nodes.length}
-        <ThreeGraphCanvas bind:this={canvas} nodes={layout.nodes} edges={layout.edges} labels={labels} paused={paused || suspended || loading} onselect={open} onopen={open} />
-      {:else if !loading}
-        <div class="empty" role="status"><Icon name="graph" /><h3>Belum ada catatan yang cocok</h3><p>Ubah pencarian atau filter untuk melihat hubungan catatan.</p></div>
-      {/if}
+      <OceanCanvas bind:this={canvas} data={filtered} {graph} {labels} paused={paused || suspended || loading} onselect={open} />
+      {#if !layout.nodes.length && !loading}<p class="empty" role="status">Belum ada memori yang cocok.</p>{/if}
     </div>
     {#if loading}<div class="loading-state" role="status"><span class="loading-dot"></span>Memuat graph…</div>{/if}
-    {#if layout.limited}<p class="cap-notice" role="status">Maks. 500 node · Persempit pencarian untuk hasil lainnya</p>{/if}
-    <div class="legend" aria-label="Legenda hubungan"><span><i class="related"></i>Terkait</span><span><i class="supersedes"></i>Menggantikan</span></div>
-    <div class="graph-controls" role="group" aria-label="Kontrol graph">
-      <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={!layout.nodes.length || loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
-      <span class="control-divider" aria-hidden="true"></span>
-      <button type="button" class="tool-button" aria-label="Perkecil" title="Perkecil" disabled={!layout.nodes.length || loading} onclick={() => canvas?.zoom(.8)}><Icon name="zoom-out" /></button>
-      <button type="button" class="tool-button" aria-label="Perbesar" title="Perbesar" disabled={!layout.nodes.length || loading} onclick={() => canvas?.zoom(1.25)}><Icon name="zoom-in" /></button>
-      <button type="button" class="tool-button" aria-label="Reset tampilan graph" title="Reset tampilan graph" disabled={!layout.nodes.length || loading} onclick={() => canvas?.reset()}><Icon name="fit" /></button>
-    </div>
+    {#if data.truncated}<p class="cap-notice" role="status">Maks. 500 node · Persempit pencarian untuk hasil lainnya</p>{/if}
+    {#if filtersOpen}<div class="legend" aria-label="Legenda hubungan"><span><i class="related"></i>Terkait</span><span><i class="supersedes"></i>Menggantikan</span></div>{/if}
+
   </div>
 </section>
 
 <style>
   .knowledge { display:flex; flex-direction:column; gap:12px; width:100%; height:100%; min-width:0; min-height:0; color:var(--ink); }
   .graph-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 24px; flex-shrink:0; }
-  .heading { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 14px; min-width:0; }
+
   h2 { margin:0; font-size:1.05rem; font-weight:650; line-height:1.5; letter-spacing:-.025em; }
   .counts { display:flex; align-items:center; gap:5px; margin:0; font-size:.7rem; color:var(--muted); white-space:nowrap; }
   .quality-badge { padding:3px 6px; border:1px solid var(--line); border-radius:5px; color:var(--muted); font-size:.6rem; }
@@ -204,7 +218,6 @@
   .graph-frame { position:relative; isolation:isolate; flex:1 0 auto; height:calc(100dvh - 160px); min-height:500px; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
   .canvas-wrap { position:absolute; inset:0; }
   .empty { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:10px; padding:28px; text-align:center; color:var(--muted); }
-  .empty :global(.icon) { width:28px; height:28px; opacity:.7; }.empty h3 { margin:0; font-size:.9rem; font-weight:550; color:var(--ink); }.empty p { margin:0; max-width:290px; font-size:.76rem; line-height:1.6; }
   .loading-state { position:absolute; z-index:2; top:16px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; color:var(--muted); background:var(--surface); font-size:.72rem; white-space:nowrap; pointer-events:none; }
   .loading-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
   .cap-notice { position:absolute; top:12px; left:14px; right:14px; margin:0; color:var(--muted); font-size:.64rem; line-height:1.5; pointer-events:none; }
@@ -216,9 +229,28 @@
   .legend span { display:flex; align-items:center; gap:5px; }.legend i { width:14px; border-top:2px solid var(--graph-edge, #568b9d); }.legend .supersedes { border-top:2px solid var(--graph-supersedes, #c88745); }
   @media(max-width:1000px) { .toolbar { max-width:none; flex-basis:100%; }.graph-frame { height:clamp(380px, 65dvh, 820px); min-height:380px; } }
   @media(max-width:520px) {
-    .knowledge { gap:10px; }.graph-header { gap:10px; }.heading { width:100%; justify-content:space-between; gap:8px; }h2 { font-size:.95rem; }.counts { font-size:.72rem; gap:3px; white-space:normal; }.counts > span { margin:0 1px; }
+    .knowledge { gap:10px; }.graph-header { gap:10px; }h2 { font-size:.95rem; }.counts { font-size:.72rem; gap:3px; white-space:normal; }.counts > span { margin:0 1px; }
     .toolbar { gap:8px; flex-wrap:wrap; }.search-area { flex-basis:100%; }.project-field { flex:1; }.project-field select { font-size:.88rem; padding-left:9px; padding-right:22px; }.search-field input { font-size:16px; padding-left:10px; }.search-submit { flex-basis:44px; width:44px; }.filter-toggle { width:44px; }
     .graph-frame { height:clamp(380px, 58dvh, 680px); min-height:380px; border-radius:11px; }.graph-controls { right:10px; bottom:10px; gap:0; }.legend { left:12px; bottom:74px; max-width:calc(100% - 24px); gap:10px; }.cap-notice { left:12px; top:10px; font-size:.7rem; }
     .search-results { width:min(300px, calc(100vw - 44px)); max-width:100%; }.filter-popover { max-width:calc(100vw - 24px); }.filter-popover { max-height:calc(100dvh - 190px); }
   }
+  :global(.admin-shell.ocean-home){display:block!important;padding:0!important;overflow:hidden;height:100dvh}
+  :global(.ocean-home .admin-bottom-nav),:global(.ocean-home .admin-topbar),:global(.ocean-home .admin-page-heading),:global(.ocean-home main>p:not([role=alert])){display:none!important}
+  :global(.ocean-home main.admin-workspace){padding:0!important;margin:0;min-height:0;height:100dvh;background:#03080d}
+  :global(.ocean-home main>p[role=alert]){position:fixed;top:74px;left:5%;z-index:50;background:#421c25;color:white;padding:12px}
+  .knowledge {position:fixed;inset:0;z-index:40;height:100dvh!important;isolation:isolate;--surface:#091f2a;--ink:#e6f1f4;--muted:#afc9d1;--line:#23414b;--accent:#76f5ff;color-scheme:dark;background:#03080d}
+  .knowledge .graph-frame {position:absolute;inset:0;height:100%!important;min-height:0!important;border:0;border-radius:0;background:radial-gradient(ellipse at 44% 44%,#0a5261 0%,transparent 36%),radial-gradient(ellipse at 75% 72%,#093642,transparent 42%),linear-gradient(164deg,#08222e,#03141e 55%,#02080e)}
+  .graph-frame:before{content:'';position:absolute;inset:0;background:repeating-conic-gradient(from 180deg at 28% -40%,transparent 0deg,#75ffef0a 4deg,transparent 8deg);mask-image:linear-gradient(black,transparent 84%)}
+  .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(9px + env(safe-area-inset-top)) clamp(12px,3vw,54px) 9px;background:#03121ca3;backdrop-filter:blur(16px);border-bottom:1px solid #aaffff14}
+  .graph-header h2{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:1.25rem;letter-spacing:-.04em}
+  h2 :global(svg){color:var(--accent);width:29px;height:29px}
+  nav{display:flex;gap:6px}nav button,.account :global(button){background:transparent;color:#bed5da;border:0;padding:0 16px;font-size:.9rem;min-height:44px;box-shadow:none;border-radius:12px;transition:background .18s,color .18s}
+  nav button[aria-pressed=true],nav button:hover,.account :global(button:hover){background:#42e8d41a;color:var(--accent)}
+  .graph-header .toolbar{justify-self:end;width:auto;gap:2px;flex-wrap:nowrap}.toolbar .search-area{flex:none;width:44px}.toolbar .filter-toggle{background:transparent;border:0}
+  .knowledge .search-field,.knowledge .search-results{position:absolute;right:0;left:auto;top:54px;width:min(370px,calc(100vw - 86px));max-width:none;background:var(--surface);color:var(--ink)}.knowledge .search-results{top:106px}
+  .knowledge .popover{background:var(--surface)!important}.knowledge .cap-notice,.knowledge .loading-state{top:calc(78px + env(safe-area-inset-top))}
+  .knowledge :is(input,select,.search-result,.reset-filters,h3,.check){color:var(--ink);background-color:var(--surface)}
+  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.knowledge .graph-controls{position:static;justify-content:space-around;margin:10px 0;box-shadow:none}.account{display:grid;gap:3px}.account :global(button){text-align:left;padding:0 8px}.counts,.project-field{display:flex;margin-bottom:12px}
+  .knowledge .empty{pointer-events:none;position:absolute;inset:auto 0 12%;color:var(--ink);text-align:center;background:none}
+  @media(max-width:680px){nav span,h2 span{display:none}.knowledge .graph-header{gap:0;padding-inline:7px;grid-template-columns:auto 1fr auto}nav{justify-content:center;gap:0}nav button{padding:0 7px;font-size:.8rem}.toolbar .search-area,.toolbar .tool-button{width:40px}.graph-header h2{width:28px}.knowledge .filter-popover{right:0}}
 </style>

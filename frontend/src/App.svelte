@@ -40,7 +40,7 @@
   let session = $state<'checking' | 'out' | 'in'>('checking');
   let password = $state('');
   let authBusy = $state(false);
-  let view = $state<View>('notes');
+  let view = $state<View>('graph');
   let menuOpen = $state(false);
   const mobileReader = window.matchMedia('(max-width: 640px)');
   let narrowReader = $state(mobileReader.matches);
@@ -89,7 +89,7 @@
   const titles: Record<View, string> = {
     notes: 'Semua memori', skills: 'Pustaka skill', keys: 'MCP Server', activity: 'Aktivitas', storage: 'Penyimpanan', graph: 'Knowledge Graph', projects: 'Proyek',
   };
-  const mobileViews = [{ name: 'notes', label: 'Memori' }, { name: 'graph', label: 'Graf' }] as const;
+  const mobileViews = [{ name: 'notes', label: 'Memori' }, { name: 'graph', label: 'Ocean' }] as const;
   const otherViews = ['projects', 'keys', 'activity', 'storage'] as const;
   const api = createAPI(() => { signedOut(); status = 'Sesi berakhir. Silakan masuk kembali.'; });
   function showError(e: unknown) { if (!isStale(e)) error = errorMessage(e); }
@@ -109,7 +109,7 @@
   async function signedIn(data: { csrf: string }) {
     if (!data || typeof data.csrf !== 'string' || !data.csrf) throw new Error('Sesi tidak valid: token CSRF tidak tersedia. Silakan masuk kembali.');
     api.setSession(data.csrf); session = 'in'; password = ''; error = '';
-    view = 'notes'; filters = { query: '', project: '', kind: '' };
+    view = 'graph'; filters = { query: '', project: '', kind: '' };
     await Promise.all([loadView(), loadProjects()]);
   }
   async function login(event: SubmitEvent) {
@@ -446,7 +446,7 @@
 {:else if session === 'checking'}
   <main id="main" class="admin-login login-wrap" tabindex="-1"><p>Memeriksa sesi…</p></main>
 {:else if session === 'in'}
-  <div class="admin-shell" class:with-roots={roots && view==='notes'}>
+  <div class="admin-shell" class:ocean-home={view === 'graph'} class:with-roots={roots && view==='notes'}>
     {#if !(roots && view==='notes') && view!=='graph'}<ThreeSpace />{/if}
     <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1" inert={menuOpen} bind:this={main!}>
       <div class="admin-topbar">
@@ -488,7 +488,12 @@
         {/key}
         {/if}
       {:else if view === 'graph'}
-        <Graph data={graph} {projects} {loading} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
+        {#snippet oceanMenu()}
+          {#each otherViews as name}<button type="button" disabled={navLocked} onclick={()=>switchView(name)}>{titles[name]}</button>{/each}
+          <button type="button" onclick={refresh} disabled={loading || navLocked}>Muat ulang</button>
+          <button type="button" onclick={logout} disabled={authBusy || navLocked}>Keluar</button>
+        {/snippet}
+        <Graph menu={oceanMenu} onnotes={()=>switchView('notes')} data={graph} {projects} {loading} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
       {:else if view === 'keys'}
         <Keys {keys} {keyUsage} {loading} {saving} {token} {endpoint} {error} {latestKeyID} projectOptions={projects} oncreate={createKey} onrevoke={revokeKey} ondismiss={() => { token = ''; status = 'Token ditutup dan tidak dapat ditampilkan kembali.'; }} onstatus={message => status = message} />
         <nav aria-label="Halaman kunci API" class="actions"><button type="button" class="secondary" disabled={loading || saving || !!token || !keyCursors.length} onclick={() => changeKeyPage(false)}>Sebelumnya</button><button type="button" class="secondary" disabled={loading || saving || !!token || !keyNext} onclick={() => changeKeyPage(true)}>Berikutnya</button></nav>
