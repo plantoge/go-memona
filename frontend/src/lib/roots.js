@@ -102,10 +102,10 @@ function paintRoots(layout, focus, selected, ratio) {
   }
   function fiber(curve,color,weight,main=false) {
     const line = scale*weight;
-    for (const [f,a] of [[8,'07'],[5,'0b'],[3,'17'],[1.7,'3d'],[1,'cf']]) stroke(curve,color+a,line*f);
+    for (const [f,a] of [[4.2,'0c'],[2.1,'2a'],[1,'cc']]) stroke(curve,color+a,line*f);
     if (main) {
-      stroke(curve,'#ffffff8c',line*.32);
-      for(let j=0;j<3;j++) {
+      stroke(curve,'#ffffff70',line*.26);
+      for(let j=0;j<2;j++) {
         const b=curve.slice();
         b[2]+=(random()-.5)*19*scale;
         b[4]+=(random()-.5)*23*scale;
@@ -113,7 +113,7 @@ function paintRoots(layout, focus, selected, ratio) {
         stroke(b,color+'7c',.78*scale);
       }
     }
-    const dust = main ? 185 : 25;
+    const dust = main ? 60 : 8;
     for(let j=0;j<dust;j++) {
       const p=point(curve,random());
       const d=(main ? 36 : 16)*scale*random()**2;
@@ -122,8 +122,10 @@ function paintRoots(layout, focus, selected, ratio) {
     }
   }
   function node(p,r,tone,active=false) {
-    glow(p,r*3.2,tone,.48);
-    circle(p,r,tone,'#ffffff38',.8);
+    glow(p,r*2.3,tone,.28);
+    const body=c.createRadialGradient(p.x-r*.35,p.y-r*.4,0,p.x,p.y,r);
+    body.addColorStop(0,'#ffffffe6'); body.addColorStop(.35,tone); body.addColorStop(1,tone+'aa');
+    circle(p,r,body,'#ffffff30',.7);
     if(active) {
       circle(p,r+3,null,tone+'be',1.15);
       circle(p,r+5,null,tone+'50',.8);
@@ -190,7 +192,7 @@ function paintRoots(layout, focus, selected, ratio) {
       node(leaf,r,tone,leaf.note===selected);
       paths.push({curve:path,tone,group,note:leaf.note});
     }
-    glow(hub,39*scale,tone,.49);
+    glow(hub,28*scale,tone,.32);
     node(hub,8.5*scale,tone);
     if (focused) {
       circle(hub,16*scale,tone+'17',tone+'cf',1.5);
@@ -250,7 +252,7 @@ export function createRoots(Phaser,host,ready,onFrame) {
       this.glows=lights.map(({p,tone,size})=>this.light(tone).setPosition(p.x,p.y).setDisplaySize(size*scale,size*scale));
       this.routes=paths.map(({curve,tone,group,note})=>{
         const path=new Phaser.Curves.CubicBezier(curve);
-        const dots=Array.from({length:6},(_,i)=>this.light(tone).setScale(scale*(.36-i*.047)));
+        const dots=Array.from({length:4},(_,i)=>this.light(tone).setScale(scale*(.36-i*.047)));
         return {path,group,note,dots,length:path.getLength(),active:focus===group};
       });
       this.refresh();
@@ -283,5 +285,5 @@ export function createRoots(Phaser,host,ready,onFrame) {
   }
   return new Phaser.Game({type:Phaser.CANVAS,parent:host,width:host.clientWidth,height:host.clientHeight,
     transparent:true,banner:false,autoFocus:false,audio:{noAudio:true},input:false,
-    scene:RootScene,fps:{target:60,limit:40}});
+    scene:RootScene,fps:{target:30,limit:30}});
 }
