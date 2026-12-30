@@ -1,6 +1,6 @@
 import type {GraphData} from './types.ts';
 
-// Turn the wide project bands upright on portrait screens. Keep the same
+// Turn the project rows upright on portrait screens. Keep the same
 // node indices and update both the projected nodes and their particle trails.
 export function orientOcean(positions:Float32Array,portrait:boolean){
   const sign=portrait?1:-1;
@@ -46,24 +46,51 @@ export function oceanLayout({nodes,edges}:GraphData) {
     groups.get(n.project)!.push(i);
   });
   const positions=new Float32Array(nodes.length*3);
-  const tau=2.399963;
-  [...groups.keys()].sort().forEach((key,g)=>{
-    const members=groups.get(key)!.sort((a,b)=>Number(!!nodes[b].is_project_summary)-Number(!!nodes[a].is_project_summary)||nodes[a].id.localeCompare(nodes[b].id));
-    const spread=Math.sqrt(g/groups.size), scale=1/Math.sqrt(groups.size);
-    members.forEach((id,j)=>{
-      const r=Math.sqrt(j/members.length)*scale, a=j*tau+g;
-      // Bend each project into a flowing band while retaining stable node order.
-      const x=410*spread*Math.cos(g*tau)+385*r*Math.cos(a);
-      const y=185*spread*Math.sin(g*tau)+162*r*Math.sin(a)+74*Math.sin(x*.009+g*.65);
-      positions.set([x,y,85*Math.sin(x*.012+g)+60*Math.sin(a*3)*r],3*id);
-    });
-  });
-  const base=positions.slice(), degree=new Uint32Array(nodes.length);
-  const pairs=edges.map(e=>[ids.get(e.from)!,ids.get(e.to)!]);
-  for(const [a,b] of pairs){degree[a]++;degree[b]++;}
-  for(const [a,b] of pairs) for(let k=0;k<3;k++){
-    const delta=(base[b*3+k]-base[a*3+k])*.13;
-    positions[a*3+k]+=delta/degree[a]; positions[b*3+k]-=delta/degree[b];
+  if(!nodes.length)return positions;
+  const degree=new Uint32Array(nodes.length);
+  for(const edge of edges){degree[ids.get(edge.from)!]++;degree[ids.get(edge.to)!]++;}
+  // Give the summary the central position. If absent, use the most connected
+  // memory. Ordering by degree puts the remaining hubs on the inner rings.
+  const projects=[...groups.keys()].sort().map(key=>{
+    const members=groups.get(key)!.sort((a,b)=>Number(!!nodes[b].is_project_summary)-Number(!!nodes[a].is_project_summary)
+      ||degree[b]-degree[a]||nodes[a].id.localeCompare(nodes[b].id));
+    const rings=Math.ceil((Math.sqrt(members.length)-1)/2);
+    return {members,rings,diameter:2*rings+1.6};
+  }).sort((a,b)=>b.members.length-a.members.length);
+
+  // Choose the row length that gives the largest common spacing. Reserve the
+  // full outer diameter even for a partially populated ring.
+  let pitch=0,columns=1;
+  for(let n=1;n<=projects.length;n++){
+    let width=0,height=0;
+    for(let i=0;i<projects.length;i++){
+      if(i<n)width+=projects[i].diameter;
+      if(i%n===0)height+=projects[i].diameter;
+    }
+    const fit=Math.min(900/width,570/height);
+    if(fit>pitch){pitch=fit;columns=n;}
+  }
+  let top=0;
+  for(let start=0;start<projects.length;start+=columns){
+    const row=projects.slice(start,start+columns),height=row[0].diameter;
+    let left=-row.reduce((sum,p)=>sum+p.diameter,0)/2;
+    for(const {members,rings,diameter} of row){
+      const cx=left+diameter/2,cy=top-height/2;
+      positions.set([cx*pitch,cy*pitch,0],3*members[0]);
+      let next=1;
+      for(let ring=1;ring<=rings;ring++){
+        // Divide members in proportion to circumference, stagger adjacent rings.
+        const end=1+Math.round((members.length-1)*ring*(ring+1)/(rings*(rings+1)));
+        const count=end-next;
+        for(let j=0;j<count;j++){
+          const angle=(count<=2?0:Math.PI/2)+2*Math.PI*(j+(ring%2===0?.5:0))/count;
+          positions.set([(cx+ring*Math.cos(angle))*pitch,(cy+ring*Math.sin(angle))*pitch,-ring*pitch*.08],3*members[next+j]);
+        }
+        next=end;
+      }
+      left+=diameter;
+    }
+    top-=height;
   }
   for(let axis=0;axis<2;axis++){
     let min=Infinity,max=-Infinity;
@@ -73,4 +100,15 @@ export function oceanLayout({nodes,edges}:GraphData) {
     for(let i=axis;i<positions.length;i+=3)positions[i]-=(min+max)/2;
   }
   return positions;
+}
+
+// Measure once when the graph changes. The minimum gap is invariant under
+// portrait rotation and scales with the camera in both renderers.
+export function oceanSpacing(positions:Float32Array){
+  let nearest=Infinity;
+  for(let i=0;i<positions.length;i+=3)for(let j=0;j<i;j+=3){
+    const x=positions[i]-positions[j],y=positions[i+1]-positions[j+1];
+    nearest=Math.min(nearest,x*x+y*y);
+  }
+  return Math.sqrt(nearest);
 }

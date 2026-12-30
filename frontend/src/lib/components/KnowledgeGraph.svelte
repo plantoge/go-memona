@@ -40,12 +40,20 @@
   const suggestions = $derived(searchOpen && !!term);
   const filterCount = $derived(Number(!!kind) + Number(relation !== 'all') + Number(labels) + Number(archived));
 
+  // A server search refreshes the graph data. Once the matching real node is
+  // present, move the camera to that node while preserving its stable ID.
+  $effect(() => {
+    const match = term ? data.nodes.find(node => node.title.toLocaleLowerCase().includes(term)) : undefined;
+    if (match) queueMicrotask(() => canvas?.focus(match.id));
+  });
+
   function search() {
     searchOpen = false;
     onsearch(query.trim(), scoped ? '' : project, scoped ? false : archived);
   }
   function open(id: string) {
     if (!id || loading || covered) return;
+    canvas?.focus(id);
     expanded = false;
     searchOpen = false;
     filtersOpen = false;

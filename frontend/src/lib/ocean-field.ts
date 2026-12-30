@@ -1,9 +1,12 @@
-import {oceanParticles} from './ocean-particles.ts';
+import {ambientParticles} from './ocean-ambient.ts';
 import type {GraphData} from './types.ts';
 import * as T from 'three';
 
 export function oceanField(compact:boolean,data:GraphData,base:Float32Array) {
-  const {xyz,rgb,sizes}=oceanParticles(data,base,compact?3600:8200);
+  // `data` and `base` belong to memory particles. Ambient particles remain
+  // independent so they cannot be mistaken for notes or relationships.
+  void data;void base;
+  const {xyz,rgb,sizes}=ambientParticles(compact?3600:8200);
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
   geo.setAttribute('tint',new T.Float32BufferAttribute(rgb,3));

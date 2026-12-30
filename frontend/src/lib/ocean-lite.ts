@@ -1,6 +1,6 @@
-import {oceanLayout,oceanScale,orientOcean} from './ocean-layout.ts';
-import {oceanParticles} from './ocean-particles.ts';
-import {planktonAtlas,planktonLabels,planktonRadius,planktonSize,planktonStyle,tileSize} from './ocean-plankton.ts';
+import {oceanLayout,oceanScale,oceanSpacing,orientOcean} from './ocean-layout.ts';
+import {ambientParticles} from './ocean-ambient.ts';
+import {pearlAtlas,pearlLabels,pearlRadius,pearlSize,pearlStyle,tileSize} from './ocean-pearls.ts';
 import type {GraphData} from './types';
 
 export function pixelRatio(width:number,height:number,limit=1400000){
@@ -14,12 +14,13 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   const {nodes,edges}=data, positions=oceanLayout(data);
   const ids=new Map(nodes.map((n,i)=>[n.id,i]));
   const links=edges.map(e=>({a:ids.get(e.from)!,b:ids.get(e.to)!,gold:e.type==='supersedes'}));
-  const styles=nodes.map(planktonStyle),atlas=planktonAtlas(),drawLabels=planktonLabels(ctx,nodes);
+  const styles=nodes.map(pearlStyle),atlas=pearlAtlas(),drawLabels=pearlLabels(ctx,nodes);
+  const spacing=oceanSpacing(positions);
   const points=nodes.map(()=>({x:0,y:0,radius:0}));
   const order=nodes.map((_,i)=>i).sort((a,b)=>styles[a].scale-styles[b].scale);
   let portrait=canvas.clientHeight>canvas.clientWidth*1.25;
   if(portrait)orientOcean(positions,true);
-  let particles=oceanParticles(data,positions,4200);
+  let particles=ambientParticles(4200);
   let w=0,h=0,scale=1,z=1,x=0,y=0,hover=-1,graph=false,labels=false,paused=false,frame=0;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const drift=canvas.animate([{transform:'translateY(-1px)'},{transform:'translateY(1px)'}],{duration:16000,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
@@ -30,7 +31,7 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
     if(portrait!==(h>w*1.25)){
       portrait=!portrait;
       orientOcean(positions,portrait);
-      particles=oceanParticles(data,positions,4200);
+      particles=ambientParticles(4200);
       x=y=0;z=1;
     }
     scale=oceanScale(positions,w,h);
@@ -45,7 +46,7 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
     const {xyz,rgb,sizes}=particles;
     for(let i=0;i<sizes.length;i++){
       const j=i*3,r=Math.max(1,sizes[i]*.65);
-      sea!.fillStyle=rgb[j]>rgb[j+1]?'#ffce76':'#64faff';sea!.globalAlpha=rgb[j+1]*.74;
+      sea!.fillStyle=rgb[j]>rgb[j+1]?'#ffce76':'#64faff';sea!.globalAlpha=rgb[j+1]*.075;
       sea.fillRect(w/2+x+xyz[j]*scale,h/2+y-xyz[j+1]*scale,r,r);
     }
   }
@@ -60,25 +61,32 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
     for(const {a,b,gold} of links){
       const active=a===hover||b===hover;
       if(!active&&++count>(graph||z>=1.35?500:100))continue;
-      const p=points[a],q=points[b];ctx.globalAlpha=active?.84:.31;
-      ctx.strokeStyle=gold?'#ffca72':'#76f5ff';ctx.lineWidth=active||nodes.length<=16?2:1;
-      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+q.x)/2+(p.y-q.y)*.14,(p.y+q.y)/2+(q.x-p.x)*.14,q.x,q.y);ctx.stroke();
+      const p=points[a],q=points[b];ctx.globalAlpha=active?.88:nodes.length<=16?.42:hover>=0?.045:.14;
+      ctx.strokeStyle=gold?'#ffca72':'#76f5ff';ctx.lineWidth=active||nodes.length<=16?1.5:1;
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+q.x)/2+(p.y-q.y)*.045,(p.y+q.y)/2+(q.x-p.x)*.045,q.x,q.y);ctx.stroke();
     }
     ctx.globalAlpha=1;
-    const size=planktonSize(nodes.length,w,Math.min(1,Math.max(0,z-1)));
+    const size=pearlSize(nodes.length,w,Math.min(1,Math.max(0,z-1)),spacing*s);
     order.forEach(i=>{
       const {x,y}=points[i];
       const d=size*styles[i].scale*(i===hover?1.22:1);
-      points[i].radius=planktonRadius(d);
+      points[i].radius=pearlRadius(d);
       if(x<-d||x>w+d||y<-d||y>h+d)return;
-      ctx.save();ctx.translate(x,y);ctx.rotate(-i*2.4);
-      ctx.drawImage(atlas,styles[i].index*tileSize,0,tileSize,tileSize,-d/2,-d/2,d,d);
-      ctx.restore();
+      ctx.drawImage(atlas,styles[i].index*tileSize,0,tileSize,tileSize,x-d/2,y-d/2,d,d);
     });
     drawLabels(points,w,h,size,hover,graph||labels||z>=1.6);
   }
   function zoom(f:number,u=w/2,v=h/2){
     const next=Math.min(10,Math.max(.45,z*f));x+=(u-w/2-x)*(1-next/z);y+=(v-h/2-y)*(1-next/z);z=next;requestDraw();
+  }
+  function focus(id:string){
+    const i=nodes.findIndex(node=>node.id===id);
+    if(i<0)return false;
+    z=Math.max(z,1.55);
+    x=-positions[i*3]*scale*z;
+    y=positions[i*3+1]*scale*z;
+    hover=i;requestDraw();
+    return true;
   }
   const events=new AbortController(),opts={signal:events.signal};
   const fingers=new Map<number,PointerEvent>();let start:PointerEvent|undefined;
@@ -114,6 +122,6 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   overlay.addEventListener('pointerleave',()=>{hover=-1;requestDraw();},opts);
   document.addEventListener('visibilitychange',playback,opts);motion.addEventListener('change',playback,opts);
   const observer=new ResizeObserver(resize);observer.observe(canvas);playback();
-  return {configure(g:boolean,p:boolean,l:boolean,covered=false){graph=g;paused=p;labels=l;playback();if(!covered)requestDraw();},zoom,
-    reset(){x=y=0;z=1;requestDraw();},dispose(){events.abort();observer.disconnect();cancelAnimationFrame(frame);drift.cancel();}};
+  return {configure(g:boolean,p:boolean,l:boolean,covered=false){graph=g;paused=p;labels=l;playback();if(!covered)requestDraw();},zoom,focus,
+    reset(){x=y=0;z=1;hover=-1;requestDraw();},dispose(){events.abort();observer.disconnect();cancelAnimationFrame(frame);drift.cancel();}};
 }
