@@ -1,6 +1,6 @@
 import {oceanLayout,oceanScale,oceanSpacing,orientOcean} from './ocean-layout.ts';
 import {ambientParticles} from './ocean-ambient.ts';
-import {pearlAtlas,pearlLabels,pearlRadius,pearlSize,pearlStyle,tileSize} from './ocean-pearls.ts';
+import {reefAtlas,reefLabels,reefRadius,reefSize,reefStyle,tileSize} from './ocean-reef.ts';
 import type {GraphData} from './types';
 
 export function pixelRatio(width:number,height:number,limit=1400000){
@@ -14,7 +14,7 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   const {nodes,edges}=data, positions=oceanLayout(data);
   const ids=new Map(nodes.map((n,i)=>[n.id,i]));
   const links=edges.map(e=>({a:ids.get(e.from)!,b:ids.get(e.to)!,gold:e.type==='supersedes'}));
-  const styles=nodes.map(pearlStyle),atlas=pearlAtlas(),drawLabels=pearlLabels(ctx,nodes);
+  const styles=nodes.map(reefStyle),atlas=reefAtlas(),drawLabels=reefLabels(ctx,nodes);
   const spacing=oceanSpacing(positions);
   const points=nodes.map(()=>({x:0,y:0,radius:0}));
   const order=nodes.map((_,i)=>i).sort((a,b)=>styles[a].scale-styles[b].scale);
@@ -66,11 +66,11 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
       ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+q.x)/2+(p.y-q.y)*.045,(p.y+q.y)/2+(q.x-p.x)*.045,q.x,q.y);ctx.stroke();
     }
     ctx.globalAlpha=1;
-    const size=pearlSize(nodes.length,w,Math.min(1,Math.max(0,z-1)),spacing*s);
+    const size=reefSize(nodes.length,w,Math.min(1,Math.max(0,z-1)),spacing*s);
     order.forEach(i=>{
       const {x,y}=points[i];
       const d=size*styles[i].scale*(i===hover?1.22:1);
-      points[i].radius=pearlRadius(d);
+      points[i].radius=reefRadius(d);
       if(x<-d||x>w+d||y<-d||y>h+d)return;
       ctx.drawImage(atlas,styles[i].index*tileSize,0,tileSize,tileSize,x-d/2,y-d/2,d,d);
     });

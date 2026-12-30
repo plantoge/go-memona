@@ -11,6 +11,7 @@
   } = $props();
   const uid = $props.id();
   let three = $state(true);
+  let liquid = $state(true);
   let expanded = $state(false);
   function enter(el:HTMLElement){
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -151,6 +152,7 @@
             <label class="filter-field">Jenis catatan<select bind:this={kindInput} bind:value={kind}><option value="">Semua jenis</option>{#each Object.entries(kindLabels) as [value, label]}<option {value}>{label}</option>{/each}</select></label>
             <label class="filter-field">Hubungan<select bind:value={relation}><option value="all">Semua hubungan</option><option value="related_to">Terkait ke</option><option value="supersedes">Menggantikan</option></select></label>
             <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={three}> <span>Animasi 3D (WebGL)</span></label>
+            <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={liquid} disabled={!three}> <span>Living Memory (cairan)</span></label>
             <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={labels}> <span>Selalu tampilkan label</span></label>
             {#if !scoped}<label class="check pilihan"><input type="checkbox" class="cek" checked={archived} onchange={event => { archived = event.currentTarget.checked; search(); }}> <span>Sertakan arsip</span></label>{/if}
             <button type="button" class="reset-filters" disabled={!filterCount} onclick={resetFilters}>Reset filter</button>
@@ -174,7 +176,7 @@
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
-      {#if layout.nodes.length}{#key three}<OceanCanvas bind:three bind:this={canvas} data={filtered} graph={false} {covered} {labels} paused={paused || suspended || loading} onselect={open} />{/key}{/if}
+      {#if layout.nodes.length}{#key `${three}${liquid}`}<OceanCanvas bind:three {liquid} bind:this={canvas} data={filtered} graph={false} {covered} {labels} paused={paused || suspended || loading} onselect={open} />{/key}{/if}
       {#if !layout.nodes.length && !loading}<p class="empty" role="status">Belum ada memori yang cocok.</p>{/if}
     </div>
     {#if loading}<div class="loading-state" role="status"><span class="loading-dot"></span>Memuat graph…</div>{/if}

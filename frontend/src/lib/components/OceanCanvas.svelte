@@ -2,18 +2,18 @@
   import {untrack} from 'svelte';
   import type {GraphData} from '../types';
   import {lightOcean} from '../ocean-lite';
-  let {data,three=$bindable(false),graph,labels,paused,covered,onselect}:{data:GraphData;three:boolean;graph:boolean;labels:boolean;paused:boolean;covered:boolean;onselect:(id:string)=>void}=$props();
+  let {data,three=$bindable(false),liquid=false,graph,labels,paused,covered,onselect}:{data:GraphData;three:boolean;liquid?:boolean;graph:boolean;labels:boolean;paused:boolean;covered:boolean;onselect:(id:string)=>void}=$props();
   let canvas:HTMLCanvasElement,overlay:HTMLCanvasElement;
   let stage=$state.raw<ReturnType<typeof lightOcean>>(), failed=$state(false), pendingFocus=$state('');
   $effect(()=>{
-    const snapshot=data,useGPU=three;
+    const snapshot=data,useGPU=three,useLiquid=liquid;
     let current:ReturnType<typeof lightOcean>|undefined,disposed=false;
     const lost=()=>{if(!disposed)three=false;};
     const init=async()=>{
       try{
-        const gpu=useGPU?await import('../ocean'):null;
+        const gpu=useGPU?(useLiquid?(await import('../living')).living:(await import('../ocean')).ocean):null;
         if(disposed)return;
-        current=gpu?gpu.ocean(canvas,overlay,snapshot,onselect,lost):lightOcean(canvas,overlay,snapshot,onselect);
+        current=gpu?gpu(canvas,overlay,snapshot,onselect,lost):lightOcean(canvas,overlay,snapshot,onselect);
         stage=current;
       }catch{if(!disposed){if(useGPU)lost();else failed=true;}}
     };
@@ -33,7 +33,7 @@
     if(stage?.focus(id)) pendingFocus='';
   }
 </script>
-<canvas class:gpu={three} bind:this={canvas} aria-label={three?'Mutiara memori 3D, dikelompokkan per proyek. Seret untuk memutar. Gunakan dua jari untuk zoom dan geser. Dengan mouse, gulir untuk zoom atau seret dengan tombol kanan untuk menggeser.':'Mutiara memori, dikelompokkan per proyek. Geser dengan satu jari, cubit atau gulir untuk zoom. Cari judul lewat header.'}></canvas>
+<canvas class:gpu={three} bind:this={canvas} aria-label={three?'Terumbu pengetahuan 3D, berisi particle memori yang dikelompokkan per proyek. Seret untuk memutar. Gunakan dua jari untuk zoom dan geser.':'Terumbu pengetahuan, berisi particle memori yang dikelompokkan per proyek. Geser dengan satu jari, cubit atau gulir untuk zoom. Cari judul lewat header.'}></canvas>
 <canvas bind:this={overlay} aria-hidden="true"></canvas>
 {#if failed && data.nodes.length}
   <select aria-label="Kanvas tidak tersedia, pilih memori" onchange={e=>onselect(e.currentTarget.value)}><option value="">Pilih memori…</option>{#each data.nodes as n}<option value={n.id}>{n.title}</option>{/each}</select>

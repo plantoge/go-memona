@@ -1,6 +1,6 @@
 import type {GraphNode} from './types.ts';
 
-// One transparent sprite per palette, shared by WebGL points and the light canvas.
+// One transparent coral-polyp sprite per palette, shared by WebGL and Canvas.
 const palettes = [
   ['#60dace', '#167595', '#c4fffa'],
   ['#ffcb78', '#be6a36', '#ffedb0'],
@@ -10,13 +10,13 @@ const palettes = [
   ['#74aeff', '#284e9a', '#badaff'],
 ];
 
-export function pearlStyle(node:GraphNode) {
+export function reefStyle(node:GraphNode) {
   const index = node.archived ? 2 : node.is_project_summary ? 1 : node.status==='active' ? 3 :
     node.kind==='skill' ? 4 : node.kind==='decision' ? 5 : 0;
   return {index, ink:palettes[index][2], scale:index===1 ? 1.55 : 1};
 }
 
-export function pearlSize(count:number, width:number, detail:number,spacing:number) {
+export function reefSize(count:number, width:number, detail:number,spacing:number) {
   const base=18+52*Math.min(1,Math.sqrt(5/Math.max(count,1)));
   const desired=base*(width<600?.78:1)*(1+.45*detail);
   return Math.min(desired,spacing*.86);
@@ -24,11 +24,11 @@ export function pearlSize(count:number, width:number, detail:number,spacing:numb
 
 export const tileSize = 128;
 const cellRadius = 32;
-export function pearlRadius(diameter:number) {
+export function reefRadius(diameter:number) {
   return diameter * cellRadius / tileSize;
 }
 
-export function pearlAtlas() {
+export function reefAtlas() {
   const atlas = document.createElement('canvas');
   atlas.width = tileSize * palettes.length;
   atlas.height = tileSize;
@@ -41,6 +41,16 @@ export function pearlAtlas() {
     glow.addColorStop(1,body+'00');
     ctx.fillStyle=glow;
     ctx.fillRect(-64,-64,128,128);
+    // Uneven branching arms make the memory particle read as a bioluminescent
+    // polyp instead of a planet or a generic circular marker.
+    ctx.save();ctx.strokeStyle=ink;ctx.lineCap='round';
+    for(let arm=0;arm<8;arm++){
+      const angle=arm*Math.PI/4+Math.sin(i*3+arm)*.08;
+      ctx.save();ctx.rotate(angle);ctx.beginPath();ctx.moveTo(10,0);
+      ctx.bezierCurveTo(28,-10,40,12,48+arm%3*7,Math.sin(arm*2.1)*14);
+      ctx.lineWidth=arm%2?2.1:2.9;ctx.globalAlpha=.75;ctx.stroke();ctx.restore();
+    }
+    ctx.restore();
     const cell = ctx.createRadialGradient(-11,-13,1,0,0,cellRadius);
     cell.addColorStop(0,'#ffffff');
     cell.addColorStop(.25,ink);
@@ -51,19 +61,21 @@ export function pearlAtlas() {
     ctx.beginPath();ctx.arc(0,0,cellRadius,0,2*Math.PI);ctx.fill();ctx.stroke();
     if(i===1){
       ctx.strokeStyle=ink+'bb';ctx.lineWidth=2;
-      ctx.beginPath();ctx.arc(0,0,44,0,Math.PI*2);ctx.stroke();
+      for(let arm=0;arm<5;arm++){
+        ctx.save();ctx.rotate(arm*Math.PI*2/5);ctx.beginPath();ctx.moveTo(18,0);ctx.lineTo(51,Math.sin(arm*1.7)*10);ctx.stroke();ctx.restore();
+      }
     }
   });
   return atlas;
 }
 
 // Prioritize the focused memory, then a few summaries. Reveal more on zoom.
-export function pearlLabels(ctx:CanvasRenderingContext2D,nodes:GraphNode[]) {
+export function reefLabels(ctx:CanvasRenderingContext2D,nodes:GraphNode[]) {
   const names=nodes.map(n=>n.title.length>36?n.title.slice(0,35)+'…':n.title);
   const details=nodes.map(n=>`${n.project} · ${n.kind}`);
   const widths=new Float32Array(nodes.length);
   const summaries=nodes.flatMap((n,i)=>n.is_project_summary?[i]:[]);
-  const styles=nodes.map(pearlStyle);
+  const styles=nodes.map(reefStyle);
   const projects=new Map<string,number[]>();
   nodes.forEach((node,i)=>{
     if(!projects.has(node.project))projects.set(node.project,[]);
@@ -78,7 +90,7 @@ export function pearlLabels(ctx:CanvasRenderingContext2D,nodes:GraphNode[]) {
       if(top<65||top+height>bottom||boxes.some(([l,r,b])=>x<r+5&&x+width>l-5&&Math.abs(top-b)<31))return false;
       return !points.some((q,j)=>{
         if(j===skip||Math.abs(q.z??0)>1)return false;
-        const pad=pearlRadius(size*styles[j].scale)+4;
+        const pad=reefRadius(size*styles[j].scale)+4;
         return q.x>x-pad&&q.x<x+width+pad&&q.y>top-pad&&q.y<top+height+pad;
       });
     }
@@ -119,7 +131,7 @@ export function pearlLabels(ctx:CanvasRenderingContext2D,nodes:GraphNode[]) {
         if(left<0||right>w||right-left<48)continue;
         const max=Math.floor((right-left)/8);
         const text=project.length>max?project.slice(0,max-1)+'…':project;
-        const width=ctx.measureText(text).width,x=(left+right-width)/2,y=low+pearlRadius(size)+8;
+        const width=ctx.measureText(text).width,x=(left+right-width)/2,y=low+reefRadius(size)+8;
         if(!clear(x,y,width,16))continue;
         boxes.push([x,x+width,y,-1]);
         ctx.fillText(text,x,y+12);

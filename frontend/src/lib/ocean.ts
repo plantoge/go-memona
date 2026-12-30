@@ -5,7 +5,7 @@ import type {GraphData} from './types';
 import {oceanField} from './ocean-field';
 import {oceanLayout,oceanDistance,oceanHeight,oceanSpacing,orientOcean} from './ocean-layout';
 import {oceanWater} from './ocean-water';
-import {pearlAtlas,pearlLabels,pearlRadius,pearlSize,pearlStyle,tileSize} from './ocean-pearls';
+import {reefAtlas,reefLabels,reefRadius,reefSize,reefStyle,tileSize} from './ocean-reef';
 
 export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:GraphData,open:(id:string)=>void,fallback:()=>void){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,depth:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
@@ -29,8 +29,8 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   // This index is the stable data-to-particle contract for the session.
   const particleById=new Map(nodes.map((node,i)=>[node.id,i]));
   const links=edges.map(e=>({a:ids.get(e.from)!,b:ids.get(e.to)!,gold:e.type==='supersedes'}));
-  const styles=nodes.map(pearlStyle);
-  const atlas=new T.CanvasTexture(pearlAtlas());
+  const styles=nodes.map(reefStyle);
+  const atlas=new T.CanvasTexture(reefAtlas());
   atlas.flipY=false;
   const geo=new T.BufferGeometry(), pos=new T.BufferAttribute(base,3);
   // Draw project summaries last so nearby memories do not hide their gold cores.
@@ -64,7 +64,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   const radii=new Float32Array(nodes.length);
   let hitRange=1;
   const nextInCell=new Int32Array(nodes.length);
-  const drawLabels=pearlLabels(ctx,nodes);
+  const drawLabels=reefLabels(ctx,nodes);
   let deadline=0;
   let w=0,h=0,home=1000,ratio=1,quality=1,time=0,last=0,frame=0,slow=0;
   let graph=false,paused=false,labels=false,dirty=true,hover=-1,selected=-1,near=new Set<number>();
@@ -119,7 +119,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     field.uniforms.time.value=time;field.uniforms.strength.value=selected>=0?.02:.09-.07*detail;
     mat.uniforms.time.value=time;
     const pixelsPerUnit=h*camera.projectionMatrix.elements[5]/(2*controls.getDistance());
-    const size=pearlSize(nodes.length,w,detail,spacing*pixelsPerUnit);
+    const size=reefSize(nodes.length,w,detail,spacing*pixelsPerUnit);
     mat.uniforms.size.value=ratio*size;
     hitRange=1;
     for(let i=0;i<nodes.length;i++){
@@ -131,7 +131,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
       );
       const p=screen[i].copy(floating).applyMatrix4(camera.matrixWorldInverse);
       const perspective=T.MathUtils.clamp(900/Math.max(1,-p.z),.87,1.22);
-      radii[i]=pearlRadius(size*styles[i].scale*perspective*Math.sqrt(weight.getX(i)));
+      radii[i]=reefRadius(size*styles[i].scale*perspective*Math.sqrt(weight.getX(i)));
       p.applyMatrix4(camera.projectionMatrix);
       p.x=(1+p.x)*w/2;p.y=(1-p.y)*h/2;
       if(Math.abs(p.z)>1||p.x<0||p.y<0||p.x>w||p.y>h)continue;

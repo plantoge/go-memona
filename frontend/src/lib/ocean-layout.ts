@@ -1,6 +1,6 @@
 import type {GraphData} from './types.ts';
 
-// Turn the project rows upright on portrait screens. Keep the same
+// Turn the project reef beds upright on portrait screens. Keep the same
 // node indices and update both the projected nodes and their particle trails.
 export function orientOcean(positions:Float32Array,portrait:boolean){
   const sign=portrait?1:-1;
@@ -49,13 +49,15 @@ export function oceanLayout({nodes,edges}:GraphData) {
   if(!nodes.length)return positions;
   const degree=new Uint32Array(nodes.length);
   for(const edge of edges){degree[ids.get(edge.from)!]++;degree[ids.get(edge.to)!]++;}
-  // Give the summary the central position. If absent, use the most connected
-  // memory. Ordering by degree puts the remaining hubs on the inner rings.
+  // Give the summary the reef-root position. If absent, use the most connected
+  // memory. Ordering by degree puts the remaining notes on stable branches.
   const projects=[...groups.keys()].sort().map(key=>{
     const members=groups.get(key)!.sort((a,b)=>Number(!!nodes[b].is_project_summary)-Number(!!nodes[a].is_project_summary)
       ||degree[b]-degree[a]||nodes[a].id.localeCompare(nodes[b].id));
-    const rings=Math.ceil((Math.sqrt(members.length)-1)/2);
-    return {members,rings,diameter:2*rings+1.6};
+    const branches=Math.min(8,Math.max(5,Math.ceil(Math.sqrt(members.length/1.6))));
+    const depth=Math.ceil(Math.max(0,members.length-1)/branches);
+    const radius=1.8+depth*1.12;
+    return {members,branches,depth,radius,diameter:2*radius+1.8};
   }).sort((a,b)=>b.members.length-a.members.length);
 
   // Choose the row length that gives the largest common spacing. Reserve the
@@ -72,21 +74,26 @@ export function oceanLayout({nodes,edges}:GraphData) {
   }
   let top=0;
   for(let start=0;start<projects.length;start+=columns){
-    const row=projects.slice(start,start+columns),height=row[0].diameter;
+    const row=projects.slice(start,start+columns),height=Math.max(...row.map(p=>p.diameter));
     let left=-row.reduce((sum,p)=>sum+p.diameter,0)/2;
-    for(const {members,rings,diameter} of row){
+    for(const {members,branches,depth,radius,diameter} of row){
       const cx=left+diameter/2,cy=top-height/2;
       positions.set([cx*pitch,cy*pitch,0],3*members[0]);
-      let next=1;
-      for(let ring=1;ring<=rings;ring++){
-        // Divide members in proportion to circumference, stagger adjacent rings.
-        const end=1+Math.round((members.length-1)*ring*(ring+1)/(rings*(rings+1)));
-        const count=end-next;
-        for(let j=0;j<count;j++){
-          const angle=(count<=2?0:Math.PI/2)+2*Math.PI*(j+(ring%2===0?.5:0))/count;
-          positions.set([(cx+ring*Math.cos(angle))*pitch,(cy+ring*Math.sin(angle))*pitch,-ring*pitch*.08],3*members[next+j]);
-        }
-        next=end;
+      // Grow a few curved arms from the project root. The arrangement is
+      // deterministic, asymmetric, and still leaves every note visible.
+      for(let j=1;j<members.length;j++){
+        const arm=(j-1)%branches,step=Math.floor((j-1)/branches)+1;
+        const baseAngle=arm*Math.PI*2/branches-Math.PI/2;
+        const angle=baseAngle+Math.sin(arm*3.71+step*.33)*.14;
+        const radial=Math.min(radius-.55,.56+step*1.08+Math.sin(arm*2.4+step)*.16);
+        const bend=Math.sin(step*1.18+arm*1.73)*(.28+step*.09);
+        const lateral=Math.cos(baseAngle)*bend;
+        const forward=Math.sin(baseAngle)*bend;
+        const taper=1+Math.sin(arm*4.1+step)*.08;
+        const x=cx+(Math.cos(angle)*radial+lateral)*taper;
+        const y=cy+(Math.sin(angle)*radial+forward)*taper;
+        const z=(arm-(branches-1)/2)*.18+Math.sin(step*1.8+arm*1.3)*.22;
+        positions.set([x*pitch,y*pitch,z*pitch],3*members[j]);
       }
       left+=diameter;
     }

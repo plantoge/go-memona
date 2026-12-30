@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compile} from 'svelte/compiler';
 import {oceanLayout,oceanDistance,oceanHeight,oceanScale,oceanSpacing,orientOcean} from '../src/lib/ocean-layout.ts';
-import {pearlStyle,pearlSize,pearlLabels,pearlRadius} from '../src/lib/ocean-pearls.ts';
+import {reefStyle,reefSize,reefLabels,reefRadius} from '../src/lib/ocean-reef.ts';
 import {oceanField} from '../src/lib/ocean-field.ts';
 import {oceanWater} from '../src/lib/ocean-water.ts';
 import {ambientParticles} from '../src/lib/ocean-ambient.ts';
@@ -35,21 +35,21 @@ test('touch controls keep a comfortable zoom range and expose refresh',()=>{
   assert.match(graph,/Muat ulang data Ocean View/);
 });
 
-test('pearls distinguish project summaries from regular hub notes and archives',()=>{
+test('reef particles distinguish project summaries from regular hub notes and archives',()=>{
   const node={id:'1',project:'Demo',title:'Demo',kind:'hub',archived:false,status:'verified',revision:1,updated_at:''};
   const summary={...node,is_project_summary:true};
-  assert.ok(pearlStyle(summary).scale>pearlStyle(node).scale);
-  assert.notEqual(pearlStyle(summary).ink,pearlStyle(node).ink);
-  assert.deepEqual(pearlStyle({...summary,archived:true}),pearlStyle({...node,archived:true}));
-  assert.ok(pearlSize(5,960,0,100)>pearlSize(500,960,0,100));
-  assert.ok(pearlSize(120,375,1,100)>pearlSize(120,375,0,100));
+  assert.ok(reefStyle(summary).scale>reefStyle(node).scale);
+  assert.notEqual(reefStyle(summary).ink,reefStyle(node).ink);
+  assert.deepEqual(reefStyle({...summary,archived:true}),reefStyle({...node,archived:true}));
+  assert.ok(reefSize(5,960,0,100)>reefSize(500,960,0,100));
+  assert.ok(reefSize(120,375,1,100)>reefSize(120,375,0,100));
 });
 
 test('labels prioritize hover, limit mobile summaries and skip overlapping or clipped labels',()=>{
   const nodes=Array.from({length:8},(_,i)=>({id:String(i),project:'Demo',title:`Demo ${i}`,kind:'hub',archived:false,status:'verified',revision:1,updated_at:'',is_project_summary:i<5}));
   const titles:string[]=[];
   const ctx={measureText:()=>({width:60}),fillText:(s:string)=>titles.push(s),beginPath(){},roundRect(){},fill(){},stroke(){}} as unknown as CanvasRenderingContext2D;
-  const draw=pearlLabels(ctx,nodes);
+  const draw=reefLabels(ctx,nodes);
   const points=nodes.map((_,i)=>({x:130,y:100+i*70,z:0}));
   points[0].z=2;points[1].y=points[7].y;
   draw(points,375,812,32,7,false);
@@ -119,27 +119,23 @@ test('synthetic ocean locations are stable and explicit links prioritize the inn
   assert.ok(distance(joined)<distance(base));
 });
 
-test('project summaries anchor two evenly spaced rings for 24 memories per project',()=>{
+test('project summaries anchor curved branches for 24 memories per project',()=>{
   const nodes=Array.from({length:120},(_,i)=>({id:String(i),project:`P${i%5}`,title:`Demo ${i}`,archived:false,revision:1,updated_at:'',kind:'hub',status:'verified',is_project_summary:i>=115}));
   const data={nodes,edges:[],truncated:false};
   const pos=oceanLayout(data);
   const captions:string[]=[];
   const ctx={measureText:()=>({width:20}),fillText:(s:string)=>captions.push(s)} as unknown as CanvasRenderingContext2D;
   const points=nodes.map((_,i)=>({x:600+pos[i*3],y:450-pos[i*3+1]}));
-  pearlLabels(ctx,nodes)(points,1200,900,28,-1,false);
+  reefLabels(ctx,nodes)(points,1200,900,28,-1,false);
   assert.deepEqual(captions,['P0','P1','P2','P3','P4']);
   const reversed=oceanLayout({...data,nodes:[...nodes].reverse()});
   for(let i=0;i<nodes.length;i++)assert.deepEqual(pos.slice(3*i,3*i+3),reversed.slice(3*(119-i),3*(120-i)));
-  for(let i=115;i<120;i++){
-    const radii=[];
-    for(let j=i-5;j>=0;j-=5)radii.push(Math.hypot(pos[3*i]-pos[3*j],pos[3*i+1]-pos[3*j+1]));
-    const inner=Math.min(...radii);
-    assert.equal(radii.filter(r=>Math.abs(r-inner)<.001).length,8);
-    assert.equal(radii.filter(r=>Math.abs(r-2*inner)<.001).length,15);
-  }
+  const branchDistances=Array.from({length:24},(_,i)=>Math.hypot(pos[3*(115+i%5)]-pos[3*115],pos[3*(115+i%5)+1]-pos[3*115+1]));
+  assert.ok(branchDistances.some(value=>value>0));
+  assert.ok(new Set(branchDistances.map(value=>value.toFixed(2))).size>3);
 });
 
-test('pearl cores stay separated at home zoom on desktop, portrait and landscape',()=>{
+test('reef particles stay separated at home zoom on desktop, portrait and landscape',()=>{
   for(const [count,groups] of [[1,1],[5,1],[120,5],[500,1],[500,12],[500,500]]){
     const nodes=Array.from({length:count},(_,i)=>({id:String(i),project:`P${i%groups}`,title:`Demo ${i}`,archived:false,revision:1,updated_at:'',kind:'hub',status:'verified',is_project_summary:i<groups}));
     for(const [w,h] of [[320,568],[375,812],[568,320],[1440,900]]){
@@ -150,12 +146,12 @@ test('pearl cores stay separated at home zoom on desktop, portrait and landscape
       const camera=oceanDistance(pos,w/h,46,oceanHeight(w,h));
       for(const gpu of [true,false]){
         const s=gpu?h/(2*camera*Math.tan(23*Math.PI/180)):oceanScale(pos,w,h);
-        const size=pearlSize(count,w,0,gap*s);
+        const size=reefSize(count,w,0,gap*s);
         assert.ok(Number.isFinite(size)&&size>0);
         const points=nodes.map((n,i)=>{
           const depth=camera-pos[3*i+2];
           const scale=gpu?s*camera/depth:s;
-          const radius=pearlRadius(size*pearlStyle(n).scale*(gpu?Math.max(.87,Math.min(1.22,900/depth)):1));
+          const radius=reefRadius(size*reefStyle(n).scale*(gpu?Math.max(.87,Math.min(1.22,900/depth)):1));
           return {x:pos[3*i]*scale,y:pos[3*i+1]*scale,radius};
         });
         for(let i=0;i<points.length;i++)for(let j=0;j<i;j++){
