@@ -3,7 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { rootsAssets } from './roots-assets';
+import { rootsAssets } from './roots-assets.ts';
 
 export default defineConfig({
   appType: 'mpa',
@@ -40,8 +40,9 @@ export default defineConfig({
   ],
   build: {
     outDir: '../internal/webui/dist',
-    // Keep existing generated releases; no automatic deletion of project files.
-    emptyOutDir: false,
+    // The embedded dist is a generated release. Remove stale hashed chunks
+    // before each build so old frontend bundles do not accumulate in Git.
+    emptyOutDir: true,
     sourcemap: false,
     rollupOptions: {
       input: {

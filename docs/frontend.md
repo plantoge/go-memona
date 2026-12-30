@@ -44,7 +44,7 @@ make build-go
 
 `make build-go`, `make serve`, dan Go tests memakai `internal/webui/dist` yang tersedia, **tidak membangun Svelte otomatis**. Distribusi `dist` harus disertakan dalam source release untuk mendukung Go-only build. Untuk rilis UI terbaru gunakan `make build`, bukan hanya `go build`. Direktori dist bukan folder runtime yang disajikan dari disk; Go membaca embed.
 
-Vite tidak melakukan penghapusan otomatis (`emptyOutDir: false`). Build berulang bisa menyisakan aset hash lama; review manifest/isi dist sebelum rilis. Penghapusan aset lama perlu review dan persetujuan, bukan cleanup seluruh proyek. Sourcemap production dinonaktifkan. Legacy `internal/webui/index.html`, `app.js`, dan `style.css` dipertahankan sebagai referensi dan tidak di-embed/disajikan.
+Vite membersihkan `internal/webui/dist` sebelum setiap build (`emptyOutDir: true`). Dengan begitu aset hash lama tidak menumpuk di Git dan binary embed hanya membawa keluaran build terbaru. Sourcemap production dinonaktifkan. Legacy `internal/webui/index.html`, `app.js`, dan `style.css` dipertahankan sebagai referensi dan tidak di-embed/disajikan.
 
 ## Development dua proses
 
