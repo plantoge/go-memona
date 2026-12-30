@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {organicMotion,sampleOrganic} from '../src/lib/organic-motion.ts';
+import {addDeepCurrent,currentPhase,MAX_CURRENT_DRIFT,organicMotion,sampleOrganic} from '../src/lib/organic-motion.ts';
 
 test('movement is deterministic per note ID across different sampling cadences',()=>{
   const a=organicMotion('note-123',13),b=organicMotion('note-123',13),outA=new Float32Array(6),outB=new Float32Array(6);
@@ -36,4 +36,23 @@ test('nodes can move in opposite vertical directions at the same time',()=>{
   }
   assert.ok(directions.some(v=>v>.1));
   assert.ok(directions.some(v=>v<-.1));
+});
+
+test('deep current travels across nearby notes with spatial lag and bounded displacement',()=>{
+  const a=currentPhase(0,0,0), near=currentPhase(5,0,0), far=currentPhase(600,0,0);
+  const base=new Float32Array(6), shifted=new Float32Array(6);
+  let farDifference=0;
+  for(let i=0;i<=600;i++){
+    const time=i/10;
+    base.fill(0);shifted.fill(0);
+    addDeepCurrent(a,time,base);addDeepCurrent(near,time,shifted);
+    assert.ok(Math.hypot(...base)<=MAX_CURRENT_DRIFT);
+    assert.ok(Math.abs(base[0]-shifted[0])<1);
+    shifted.fill(0);
+    addDeepCurrent(near,time+(near[0]-a[0])/.28,shifted);
+    assert.equal(base[0],shifted[0]);
+    shifted.fill(0);addDeepCurrent(far,time,shifted);
+    farDifference=Math.max(farDifference,Math.abs(base[0]-shifted[0]));
+  }
+  assert.ok(farDifference>10);
 });

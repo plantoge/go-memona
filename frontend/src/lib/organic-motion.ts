@@ -32,6 +32,19 @@ export function organicMotion(id:string,radius:number){
   return {seed,amplitude,speed,phase};
 }
 
+export const MAX_CURRENT_DRIFT = Math.hypot(15, 6, 10);
+
+export function currentPhase(x:number,y:number,z:number){
+  return [x*.003+y*.0016+z*.0013, y*.002-x*.001+z*.0017, z*.004+y*.0015+x*.001];
+}
+
+export function addDeepCurrent(phase:number[],seconds:number,out:Float32Array){
+  // Nearby anchors sample the same traveling current with a small spatial lag.
+  out[0]+=15*noise(1351,seconds*.28-phase[0]);
+  out[1]+=6*noise(2849,seconds*.21-phase[1]+4.3);
+  out[2]+=10*noise(3407,seconds*.24-phase[2]+8.6);
+}
+
 // The same pose drives the rendered mesh, raycast, labels and edge endpoints.
 export function sampleOrganic(motion:ReturnType<typeof organicMotion>,seconds:number,out:Float32Array,detail=true){
   const {seed,amplitude,speed,phase}=motion;

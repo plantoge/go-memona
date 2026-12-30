@@ -29,14 +29,21 @@
 <canvas bind:this={canvas} tabindex="0" onkeydown={e=>scene?.key(e)} hidden={failed} aria-label="Partikel memori 3D. Seret untuk memutar 360 derajat, atau gunakan tombol panah. Gulir atau cubit untuk zoom. Gunakan Cari memori untuk memilih dengan keyboard."></canvas>
 {#if failed}
   <svg width="100%" height="100%" viewBox={`${center.x-600/scale} ${center.y-400/scale} ${1200/scale} ${800/scale}`} role="group" aria-label="Peta memori 2D">
-    <defs><marker id={`${uid}-arrow`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0l10 5-10 5z" fill="#ffc783"/></marker></defs>
+    <defs>
+      <marker id={`${uid}-arrow`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0l10 5-10 5z" fill="#ffc783"/></marker>
+      {#each [['plankton','#57eaca'],['selected','#ffc783']] as [name,color]}
+        <radialGradient id={`${uid}-${name}`}>
+          <stop stop-color="#f4fff8"/><stop offset="27%" stop-color={color}/><stop offset="48%" stop-color={color} stop-opacity=".35"/><stop offset="100%" stop-color={color} stop-opacity="0"/>
+        </radialGradient>
+      {/each}
+    </defs>
     {#each layout.edges as edge}
       <path d={knowledgeEdge(nodes.get(edge.from)!,nodes.get(edge.to)!,edge.type)} fill="none" stroke={edge.type==='supersedes'?'#ffc783':'#65ccdf'} opacity={!selected||edge.from===selected||edge.to===selected?.8:.2} marker-end={edge.type==='supersedes'?`url(#${uid}-arrow)`:undefined}/>
     {/each}
     {#each layout.nodes as n (n.id)}
       <g transform={`translate(${n.x} ${n.y})`} role="button" tabindex="0" aria-label={n.title} aria-pressed={n.id===selected} onclick={()=>onselect(n.id)} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onselect(n.id);}}}>
         <circle r="23" fill="transparent"/>
-        <path d="M0 -11L11 0 0 11 -11 0Z" stroke={n.id===selected?'#ffc783':'#9feeff'} fill="#123342" stroke-width="2"/>
+        <ellipse rx={n.id===selected?18:13} ry={n.id===selected?24:18} transform="rotate(24)" fill={`url(#${uid}-${n.id===selected?'selected':'plankton'})`}/>
         <title>{n.title}</title>
         {#if labels||n.id===selected}<text y="29" text-anchor="middle" fill="#e7f5fa" font-size="15">{n.title.slice(0,40)}</text>{/if}
       </g>
