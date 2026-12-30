@@ -19,6 +19,7 @@
   }
   let query = $state(''), project = $state(''), archived = $state(false);
   let kind = $state(''), relation = $state('all'), labels = $state(false), paused = $state(false);
+  let hideLinks = $state(false);
   let filtersOpen = $state(false), searchOpen = $state(false);
   let canvas = $state<HudScene>();
   let selectedID=$state(''), preview=$state(''), previewState=$state<'loading'|'error'|'ready'>('ready');
@@ -45,7 +46,7 @@
   const term = $derived(query.trim().toLocaleLowerCase());
   const matches = $derived((term ? filtered.nodes.filter(n => n.title.toLocaleLowerCase().includes(term)) : filtered.nodes).slice(0, 20));
   const suggestions = $derived(searchOpen);
-  const filterCount = $derived(Number(!!kind) + Number(relation !== 'all') + Number(labels) + Number(archived));
+  const filterCount = $derived(Number(!!kind) + Number(relation !== 'all') + Number(labels) + Number(archived) + Number(hideLinks));
   let retry=$state(0), submitted=$state('');
 
   $effect(()=>{
@@ -114,7 +115,7 @@
   }
   function resetFilters() {
     const reload = archived;
-    kind = ''; relation = 'all'; labels = false; archived = false;
+    kind = ''; relation = 'all'; labels = false; archived = false; hideLinks = false;
     if (reload) search();
   }
 </script>
@@ -170,6 +171,7 @@
             <label class="filter-field">Jenis catatan<select bind:this={kindInput} bind:value={kind}><option value="">Semua jenis</option>{#each Object.entries(kindLabels) as [value, label]}<option {value}>{label}</option>{/each}</select></label>
             <label class="filter-field">Hubungan<select bind:value={relation}><option value="all">Semua hubungan</option><option value="related_to">Terkait ke</option><option value="supersedes">Menggantikan</option></select></label>
             <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={labels}> <span>Selalu tampilkan label</span></label>
+            <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={hideLinks}> <span>Sembunyikan garis relasi</span></label>
             {#if !scoped}<label class="check pilihan"><input type="checkbox" class="cek" checked={archived} onchange={event => { archived = event.currentTarget.checked; search(); }}> <span>Sertakan arsip</span></label>{/if}
             <button type="button" class="reset-filters" disabled={!filterCount} onclick={resetFilters}>Reset filter</button>
           </div>
@@ -192,7 +194,7 @@
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
-      {#if layout.nodes.length}<HudScene bind:this={canvas} data={filtered} selected={selected?.id ?? ''} {labels} {paused} inactive={suspended||covered} onselect={open} />{/if}
+      {#if layout.nodes.length}<HudScene bind:this={canvas} data={filtered} selected={selected?.id ?? ''} {labels} {paused} {hideLinks} inactive={suspended||covered} onselect={open} />{/if}
       <div class="map-title"><strong>Peta pengetahuan</strong>{#if data.truncated}<span>Maks. 500 node · Persempit pencarian untuk hasil lainnya</span>{/if}</div>
       {#if !layout.nodes.length && !loading}<p class="empty" role="status">Belum ada memori yang cocok.</p>{/if}
       {#if loading}<div class="loading-state" role="status">Memuat peta…</div>{/if}

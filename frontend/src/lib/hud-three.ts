@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { knowledgeLayout } from './knowledge-graph';
 import {addDeepCurrent,currentPhase,MAX_CURRENT_DRIFT,organicMotion,sampleOrganic} from './organic-motion';
 import {planktonMaterial} from './plankton-material';
+import {oceanCurrent} from './ocean-current';
 
 export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fallback:()=>void){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
@@ -11,7 +12,8 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
   const controls=new OrbitControls(camera,canvas);
   controls.enableDamping=true;controls.minDistance=60;controls.maxDistance=3800;
   controls.touches.TWO=T.TOUCH.DOLLY_PAN;controls.zoomToCursor=true;
-  const graph=new T.Group();scene.add(graph);
+  const graph=new T.Group(), connections=new T.Group(), current=oceanCurrent();
+  scene.add(graph,connections,current);
   const shape=new T.PlaneGeometry(3.6,3.6);
   const solid=planktonMaterial('#57eaca'),chosen=planktonMaterial('#ffc783');
   const euler=new T.Euler();
@@ -38,10 +40,12 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
   function resize(reframe=true){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
     renderer.setPixelRatio(Math.min(1.5,devicePixelRatio,Math.sqrt(pixelBudget/(w*h)))*quality);renderer.setSize(w,h,false);
+    current.material.uniforms.pixelRatio.value=renderer.getPixelRatio();
+    current.material.uniforms.aspect.value=w/h;
     camera.aspect=w/h;camera.updateProjectionMatrix();home.z=Math.max(1110,1430/camera.aspect);home.z=Math.min(home.z,3650);if(reframe&&!focusID)reset();dirty=true;
   }
   const observer=new ResizeObserver(()=>resize());observer.observe(canvas);resize();reset();
-  function clear(){for(const {line} of links)line.geometry.dispose();links.length=0;swimmers.length=0;graph.clear();ids.clear();labelItems.clear();labelLayer.replaceChildren();}
+  function clear(){for(const {line} of links)line.geometry.dispose();links.length=0;swimmers.length=0;graph.clear();connections.clear();ids.clear();labelItems.clear();labelLayer.replaceChildren();}
   function load(data:ReturnType<typeof knowledgeLayout>){
     clear();
     for(const n of data.nodes){
@@ -61,7 +65,7 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
       position.setUsage(T.DynamicDrawUsage);
       geometry.computeBoundingSphere();
       if(geometry.boundingSphere)geometry.boundingSphere.radius+=MAX_CURRENT_DRIFT+Math.sqrt(3)*13;
-      const line=new T.Line(geometry,edges);graph.add(line);
+      const line=new T.Line(geometry,edges);connections.add(line);
       links.push({line,...e,rest:new Float32Array(position.array),a:from,b:to});
     }
     moveNodes(reduced.matches);dirty=true;
@@ -115,6 +119,9 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
       mesh.position.set(anchor.x+pose[0],anchor.y+pose[1],anchor.z+pose[2]);
       tilt.setFromEuler(euler.set(pose[3],pose[4],pose[5]));
     }
+    if(connections.visible)updateLinks();
+  }
+  function updateLinks(){
     for(const {line,rest,a,b} of links){
       const position=line.geometry.getAttribute('position') as T.BufferAttribute;
       const end=rest.length-3;
@@ -127,6 +134,13 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
       }
       position.needsUpdate=true;
     }
+  }
+  let currentTime=0;
+  function setCurrentMode(enabled:boolean){
+    current.visible=enabled;
+    connections.visible=!enabled;
+    if(!enabled)updateLinks();
+    dirty=true;
   }
   reduced.addEventListener('change',()=>{moveNodes(reduced.matches);dirty=true;},opts);
   let drawnAt=0;
@@ -142,6 +156,7 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
         if(slow>80){quality=.72;resize(false);}
       }
       time+=dt*.001;moveNodes(false);
+      if(current.visible){currentTime+=dt*.001;current.material.uniforms.seconds.value=currentTime;}
     }
     if(travel){cameraStep.copy(goal).sub(controls.target).multiplyScalar(reduced.matches?1:1-Math.exp(-dt/105));controls.target.add(cameraStep);camera.position.add(cameraStep);if(controls.target.distanceTo(goal)<.5)travel=false;dirty=true;}
     if(controls.update()||animate||dirty){try{
@@ -164,5 +179,5 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
       dirty=false;}catch{fallback();}}
   }
   frame=requestAnimationFrame(loop);
-  return {load,focus,reset,key,labels(value:boolean){showLabels=value;dirty=true;},pause(p:boolean){paused=p;dirty=true;},suspend(value:boolean){if(value===suspended)return;suspended=value;labelLayer.hidden=value;if(value){cancelAnimationFrame(frame);frame=0;}else{last=0;dirty=true;frame=requestAnimationFrame(loop);}},zoom(f:number){const offset=camera.position.clone().sub(controls.target);offset.setLength(T.MathUtils.clamp(offset.length()/f,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(offset);dirty=true;},dispose(){cancelAnimationFrame(frame);events.abort();observer.disconnect();controls.dispose();clear();labelLayer.remove();shape.dispose();for(const m of [solid,chosen,edges,faint,supersedes])m.dispose();renderer.dispose();}};
+  return {load,focus,reset,key,setCurrentMode,labels(value:boolean){showLabels=value;dirty=true;},pause(p:boolean){paused=p;dirty=true;},suspend(value:boolean){if(value===suspended)return;suspended=value;labelLayer.hidden=value;if(value){cancelAnimationFrame(frame);frame=0;}else{last=0;dirty=true;frame=requestAnimationFrame(loop);}},zoom(f:number){const offset=camera.position.clone().sub(controls.target);offset.setLength(T.MathUtils.clamp(offset.length()/f,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(offset);dirty=true;},dispose(){cancelAnimationFrame(frame);events.abort();observer.disconnect();controls.dispose();clear();labelLayer.remove();shape.dispose();current.geometry.dispose();current.material.dispose();for(const m of [solid,chosen,edges,faint,supersedes])m.dispose();renderer.dispose();}};
 }

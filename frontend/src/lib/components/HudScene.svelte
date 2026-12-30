@@ -2,7 +2,7 @@
   import { knowledgeLayout, knowledgeEdge } from '../knowledge-graph';
   import type { GraphData } from '../types';
   import { onMount, untrack } from 'svelte';
-  let {data, selected, paused, inactive, labels, onselect}: {data:GraphData;selected:string;paused:boolean;inactive:boolean;labels:boolean;onselect:(id:string)=>void}=$props();
+  let {data, selected, paused, inactive, labels, hideLinks, onselect}: {data:GraphData;selected:string;paused:boolean;inactive:boolean;labels:boolean;hideLinks:boolean;onselect:(id:string)=>void}=$props();
   let canvas:HTMLCanvasElement;
   let scene=$state.raw<ReturnType<typeof import('../hud-three').hudThree>>();
   let failed=$state(false), scale=$state(1);
@@ -22,6 +22,7 @@
   $effect(()=>{const current=scene,graph=layout; if(!failed)untrack(()=>{current?.load(graph);current?.focus(selected);});});
   $effect(()=>{const id=selected;scene?.focus(id);if(id&&nodes.has(id))center=nodes.get(id)!;});
   $effect(()=>{scene?.labels(labels);});
+  $effect(()=>{scene?.setCurrentMode(hideLinks);});
   $effect(()=>{scene?.pause(paused);scene?.suspend(inactive||failed);});
   export function reset(){scale=1;center={x:600,y:400};scene?.reset();}
   export function zoom(f:number){scale=Math.min(4,Math.max(.5,scale*f));scene?.zoom(f);}
@@ -37,9 +38,11 @@
         </radialGradient>
       {/each}
     </defs>
-    {#each layout.edges as edge}
-      <path d={knowledgeEdge(nodes.get(edge.from)!,nodes.get(edge.to)!,edge.type)} fill="none" stroke={edge.type==='supersedes'?'#ffc783':'#65ccdf'} opacity={!selected||edge.from===selected||edge.to===selected?.8:.2} marker-end={edge.type==='supersedes'?`url(#${uid}-arrow)`:undefined}/>
-    {/each}
+    {#if !hideLinks}
+      {#each layout.edges as edge}
+        <path d={knowledgeEdge(nodes.get(edge.from)!,nodes.get(edge.to)!,edge.type)} fill="none" stroke={edge.type==='supersedes'?'#ffc783':'#65ccdf'} opacity={!selected||edge.from===selected||edge.to===selected?.8:.2} marker-end={edge.type==='supersedes'?`url(#${uid}-arrow)`:undefined}/>
+      {/each}
+    {/if}
     {#each layout.nodes as n (n.id)}
       <g transform={`translate(${n.x} ${n.y})`} role="button" tabindex="0" aria-label={n.title} aria-pressed={n.id===selected} onclick={()=>onselect(n.id)} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onselect(n.id);}}}>
         <circle r="23" fill="transparent"/>
