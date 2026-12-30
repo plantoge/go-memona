@@ -8,6 +8,7 @@
   let paused=$state(motion.matches);
   let engine=$state.raw<ReturnType<typeof space>>();
   onMount(()=>{
+    if(login || motion.matches)return;
     let gone=false;
     function preference(){paused=motion.matches;}
     motion.addEventListener('change',preference);

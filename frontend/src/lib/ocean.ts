@@ -1,3 +1,4 @@
+import {pixelRatio} from './ocean-lite';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import type {GraphData} from './types';
@@ -5,7 +6,8 @@ import {oceanField} from './ocean-field';
 import {oceanLayout} from './ocean-layout';
 
 export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:GraphData,open:(id:string)=>void){
-  const renderer=new T.WebGLRenderer({canvas,alpha:true});
+  const renderer=new T.WebGLRenderer({canvas,alpha:false,depth:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
+  renderer.setClearColor(0x061d28);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(46,1,1,6000);
   const controls=new OrbitControls(camera,canvas);
   controls.enableDamping=true; controls.dampingFactor=.105; controls.minDistance=65; controls.maxDistance=2300;
@@ -30,7 +32,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     gl_FragColor=vec4(light*(.65*ring+exp(-4.*r)+1.4*exp(-60.*r*r))+vec3(.7*exp(-110.*r*r)),1.-smoothstep(.34,1.,r));}`});
   scene.add(new T.Points(geo,mat));
   const screen=nodes.map(()=>new T.Vector3()), cells=new Map<number,number[]>();
-  let w=0,h=0,home=1000,ratio=Math.min(devicePixelRatio,1.6),time=0,last=0,frame=0,slow=0;
+  let w=0,h=0,home=1000,ratio=1,quality=1,time=0,last=0,frame=0,slow=0;
   let graph=false,paused=false,labels=false,dirty=true,hover=-1,selected=-1,near=new Set<number>();
   let target:T.Vector3|null=null,distance=0,scroll=0,down:PointerEvent|null=null,timer=0;
   const pointer=new T.Vector2(),ray=new T.Vector3();
@@ -40,7 +42,8 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     const previous=home;
     home=Math.max(860,Math.min(2100,1180*h/w)); camera.aspect=w/h;camera.updateProjectionMatrix();
     if(Math.abs(controls.getDistance()-previous)<1)camera.position.sub(controls.target).multiplyScalar(home/previous).add(controls.target);
-    renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);overlay.width=w*ratio;overlay.height=h*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
+    ratio=pixelRatio(w,h)*quality;
+    renderer.setDrawingBufferSize(w,h,ratio);overlay.width=w*ratio;overlay.height=h*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
     field.uniforms.ratio.value=ratio;dirty=true;
   }
   resize();camera.position.z=home;controls.update();
@@ -92,9 +95,10 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   }
   function loop(now:number){
     frame=requestAnimationFrame(loop);if(document.hidden)return;
+    if(now-last<32&&!dirty&&!target&&!scroll)return;
     const dt=Math.min(80,now-last);last=now;
     const moving=!paused&&!reduced.matches;
-    if(moving){time+=dt*.001;if(dt>32)slow++;else slow=Math.max(0,slow-1);if(slow>35&&ratio>.8){ratio=Math.max(.8,ratio*.8);resize();slow=0;}}
+    if(moving){time+=dt*.001;if(dt>54)slow++;else slow=Math.max(0,slow-1);if(slow>24&&quality>.7){quality=.7;resize();slow=0;}}
     const k=reduced.matches?1:1-Math.exp(-dt/105);
     if(target){
       const offset=camera.position.clone().sub(controls.target);controls.target.lerp(target,k);
