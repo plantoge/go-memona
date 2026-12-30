@@ -80,13 +80,20 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   overlay.addEventListener('pointermove',e=>{
     const prev=fingers.get(e.pointerId);
     if(!prev){const i=hit(e);if(i!==hover){hover=i;overlay.style.cursor=i<0?'grab':'pointer';requestDraw();}return;}
+    if(start&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>(e.pointerType==='touch'?9:5))start=undefined;
     const other=[...fingers.values()].find(p=>p!==prev);
-    if(other){const d=(p:PointerEvent)=>Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);zoom(d(e)/Math.max(1,d(prev)),(e.offsetX+other.offsetX)/2,(e.offsetY+other.offsetY)/2);}
+    if(other){
+      const d=(p:PointerEvent)=>Math.max(24,Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY));
+      zoom(Math.pow(d(e)/d(prev),.85),(prev.offsetX+other.offsetX)/2,(prev.offsetY+other.offsetY)/2);
+      x+=(e.clientX-prev.clientX)/2;y+=(e.clientY-prev.clientY)/2;
+    }
     else{x+=e.clientX-prev.clientX;y+=e.clientY-prev.clientY;requestDraw();}
     fingers.set(e.pointerId,e);
   },opts);
-  overlay.addEventListener('pointerup',e=>{fingers.delete(e.pointerId);const i=hit(e);if(start&&i>=0&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<5)open(nodes[i].id);start=undefined;},opts);
-  overlay.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);start=undefined;},opts);
+  overlay.addEventListener('pointerup',e=>{fingers.delete(e.pointerId);const i=hit(e);if(start?.pointerId===e.pointerId&&i>=0&&Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<(e.pointerType==='touch'?9:5))open(nodes[i].id);start=undefined;},opts);
+  function cancel(e:PointerEvent){if(fingers.delete(e.pointerId))start=undefined;}
+  overlay.addEventListener('pointercancel',cancel,opts);
+  overlay.addEventListener('lostpointercapture',cancel,opts);
   overlay.addEventListener('pointerleave',()=>{hover=-1;requestDraw();},opts);
   document.addEventListener('visibilitychange',playback,opts);motion.addEventListener('change',playback,opts);
   const observer=new ResizeObserver(resize);observer.observe(canvas);playback();

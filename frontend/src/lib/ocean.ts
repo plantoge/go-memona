@@ -14,6 +14,8 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   renderer.debug.onShaderError=fallback;
   const controls=new OrbitControls(camera,canvas);
   controls.enableDamping=true; controls.dampingFactor=.105; controls.minDistance=65; controls.maxDistance=2300;
+  controls.touches.ONE=T.TOUCH.ROTATE; controls.touches.TWO=T.TOUCH.DOLLY_PAN;
+  controls.screenSpacePanning=true;
   controls.enableZoom=true; controls.zoomToCursor=true;
   const ctx=overlay.getContext('2d')!;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -148,13 +150,25 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   canvas.addEventListener('wheel',e=>{e.preventDefault();e.stopImmediatePropagation();target=null;
     pointer.set(2*e.offsetX/w-1,1-2*e.offsetY/h);scroll+=T.MathUtils.clamp(e.deltaY*(e.deltaMode?.035:.0014),-.45,.45);
   },{...opts,capture:true,passive:false});
-  canvas.addEventListener('pointerdown',e=>{target=null;scroll=0;down=e.isPrimary&&e.button===0?e:null;},opts);
+  function cancelTap(){down=null;clearTimeout(timer);timer=0;}
+  canvas.addEventListener('pointerdown',e=>{
+    target=null;scroll=0;
+    const touch=e.pointerType==='touch';
+    controls.rotateSpeed=touch?.42:1;
+    controls.zoomSpeed=touch?.85:1;
+    controls.dampingFactor=touch?.24:.105;
+    if(!e.isPrimary||e.button!==0)cancelTap();else down=e;
+  },opts);
+  canvas.addEventListener('pointercancel',cancelTap,opts);
+  canvas.addEventListener('lostpointercapture',e=>{if(down?.pointerId===e.pointerId)cancelTap();},opts);
   canvas.addEventListener('pointermove',e=>{hover=e.buttons?-1:hit(e);canvas.style.cursor=hover>=0?'pointer':'grab';dirty=true;
+    if(down && Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>(e.pointerType==='touch'?9:5))cancelTap();
     if(!reduced.matches&&!paused)field.uniforms.drift.value.set(2*e.offsetX/w-1,2*e.offsetY/h-1);
   },opts);
   canvas.addEventListener('pointerleave',()=>{hover=-1;dirty=true;},opts);
   canvas.addEventListener('pointerup',e=>{
-    if(!down||down.pointerId!==e.pointerId||Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>5)return;
+    if(!down||down.pointerId!==e.pointerId)return;
+    if(Math.hypot(e.clientX-down.clientX,e.clientY-down.clientY)>(e.pointerType==='touch'?9:5)){cancelTap();return;}
     const i=hit(e);down=null;
     if(timer){clearTimeout(timer);timer=0;if(i>=0)focus(i,true);return;}
     if(i<0){selected=-1;dirty=true;return;}
@@ -167,6 +181,6 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
       if(covered){cancelAnimationFrame(frame);frame=0;}
       else if(!frame){last=performance.now();deadline=0;frame=requestAnimationFrame(loop);}
     },reset,
-    zoom(f:number){target=null;pointer.set(0,0);scroll-=Math.log(f);},
+    zoom(f:number){cancelTap();target=null;pointer.set(0,0);scroll=T.MathUtils.clamp(scroll-Math.log(f),-.9,.9);},
     dispose(){clearTimeout(timer);events.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();geo.dispose();mat.dispose();field.dispose();water.dispose();renderer.dispose();}};
 }

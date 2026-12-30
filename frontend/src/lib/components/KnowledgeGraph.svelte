@@ -135,14 +135,6 @@
           <div class="filter-popover popover" use:enter id={`${uid}-filters`} role="group" aria-labelledby={`${uid}-filter-heading`}>
             <div class="popover-top"><h3 id={`${uid}-filter-heading`}>Pengaturan</h3><button type="button" class="tool-button" aria-label="Tutup filter" title="Tutup filter" onclick={() => closeFilters(true)}><Icon name="close" /></button></div>
 
-    <div class="graph-controls" role="group" aria-label="Kontrol graph">
-      <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
-      <button type="button" class="tool-button" aria-label="Muat ulang" title="Muat ulang" disabled={loading} onclick={onrefresh}><Icon name="refresh" /></button>
-      <span class="control-divider" aria-hidden="true"></span>
-      <button type="button" class="tool-button" aria-label="Perkecil" title="Perkecil" disabled={loading} onclick={() => canvas?.zoom(.8)}><Icon name="zoom-out" /></button>
-      <button type="button" class="tool-button" aria-label="Perbesar" title="Perbesar" disabled={loading} onclick={() => canvas?.zoom(1.25)}><Icon name="zoom-in" /></button>
-      <button type="button" class="tool-button" aria-label="Reset tampilan graph" title="Reset tampilan graph" disabled={loading} onclick={() => canvas?.reset()}><Icon name="fit" /></button>
-    </div>
       <p class="counts" aria-live="polite"><strong>{layout.nodes.length}</strong> catatan <span aria-hidden="true">·</span> <strong>{layout.edges.length}</strong> relasi{#if lightMode}<span class="quality-badge" title="Kualitas render adaptif; seluruh node tetap ditampilkan">Ringan</span>{/if}</p>
       {#if !scoped}<label class="project-field">
         <span class="sr-only">Proyek</span>
@@ -163,6 +155,15 @@
       {@render menu()}
     </form>
   </header>
+
+  <div class="graph-controls" role="group" aria-label="Kontrol graph">
+    <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
+    <button type="button" class="tool-button refresh-button" aria-label="Muat ulang data Ocean View" title="Muat ulang data" disabled={loading} onclick={onrefresh}><Icon name="refresh" /><span class="control-text">Muat ulang</span></button>
+    <span class="control-divider" aria-hidden="true"></span>
+    <button type="button" class="tool-button" aria-label="Perkecil" title="Perkecil" disabled={loading} onclick={() => canvas?.zoom(.8)}><Icon name="zoom-out" /></button>
+    <button type="button" class="tool-button" aria-label="Perbesar" title="Perbesar" disabled={loading} onclick={() => canvas?.zoom(1.25)}><Icon name="zoom-in" /></button>
+    <button type="button" class="tool-button" aria-label="Reset tampilan graph" title="Reset tampilan graph" disabled={loading} onclick={() => canvas?.reset()}><Icon name="fit" /></button>
+  </div>
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
@@ -224,7 +225,10 @@
   .loading-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
   .cap-notice { position:absolute; top:12px; left:14px; right:14px; margin:0; color:var(--muted); font-size:.64rem; line-height:1.5; pointer-events:none; }
   .graph-frame[aria-busy="true"] .cap-notice { top:60px; }
-  .graph-controls { position:absolute; right:14px; bottom:14px; z-index:2; display:flex; align-items:center; gap:2px; padding:3px; border:1px solid var(--line); border-radius:11px; background:var(--surface); box-shadow:0 3px 14px color-mix(in srgb, var(--ink) 6%, transparent); }
+  .graph-controls { position:absolute; right:max(16px,env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); z-index:2; display:flex; align-items:center; gap:8px; padding:6px; border:1px solid var(--line); border-radius:20px; background:color-mix(in srgb,var(--surface) 92%,transparent); box-shadow:0 6px 20px #010a1233; }
+  .graph-controls .tool-button { min-width:44px; min-height:44px; border-radius:13px; }
+  .graph-controls .refresh-button { display:flex; gap:7px; flex-basis:auto; width:auto; padding-inline:12px; color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--surface)); }
+  .control-text { font-size:.72rem; font-weight:650; white-space:nowrap; }
   .graph-controls .tool-button[aria-pressed="true"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .control-divider { width:1px; height:18px; margin:0 3px; background:var(--line); }
   .legend { position:absolute; left:16px; bottom:30px; display:flex; align-items:center; flex-wrap:wrap; gap:12px; max-width:calc(100% - 230px); color:var(--muted); font-size:.62rem; pointer-events:none; }
@@ -233,7 +237,10 @@
   @media(max-width:520px) {
     .knowledge { gap:10px; }.graph-header { gap:10px; }h2 { font-size:.95rem; }.counts { font-size:.72rem; gap:3px; white-space:normal; }.counts > span { margin:0 1px; }
     .toolbar { gap:8px; flex-wrap:wrap; }.search-area { flex-basis:100%; }.project-field { flex:1; }.project-field select { font-size:.88rem; padding-left:9px; padding-right:22px; }.search-field input { font-size:16px; padding-left:10px; }.search-submit { flex-basis:44px; width:44px; }.filter-toggle { width:44px; }
-    .graph-frame { height:clamp(380px, 58dvh, 680px); min-height:380px; border-radius:11px; }.graph-controls { right:10px; bottom:10px; gap:0; }.legend { left:12px; bottom:74px; max-width:calc(100% - 24px); gap:10px; }.cap-notice { left:12px; top:10px; font-size:.7rem; }
+    .graph-frame { height:clamp(380px, 58dvh, 680px); min-height:380px; border-radius:11px; }
+    .graph-controls { right:50%; transform:translateX(50%); }
+    .control-text { display:none; }.graph-controls .refresh-button { width:44px; padding:0; }
+    .legend { left:12px; bottom:calc(86px + env(safe-area-inset-bottom)); max-width:calc(100% - 24px); gap:10px; }.cap-notice { left:12px; top:10px; font-size:.7rem; }
     .search-results { width:min(300px, calc(100vw - 44px)); max-width:100%; }.filter-popover { max-width:calc(100vw - 24px); }.filter-popover { max-height:calc(100dvh - 190px); }
   }
   :global(.admin-shell.ocean-home){display:block!important;padding:0!important;overflow:hidden;height:100dvh}
@@ -254,7 +261,7 @@
   .knowledge .search-field,.knowledge .search-results{position:absolute;right:0;left:auto;top:54px;width:min(370px,calc(100vw - 132px));max-width:none;background:var(--surface);color:var(--ink)}.knowledge .search-results{top:106px}
   .knowledge .popover{background:var(--surface)!important}.knowledge .cap-notice,.knowledge .loading-state{top:calc(78px + env(safe-area-inset-top))}
   .knowledge :is(input,select,.search-result,.reset-filters,h3,.check){color:var(--ink);background-color:var(--surface)}
-  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.knowledge .graph-controls{position:static;justify-content:space-around;margin:10px 0;box-shadow:none}.counts,.project-field{display:flex;margin-bottom:12px}
+  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.counts,.project-field{display:flex;margin-bottom:12px}
   .knowledge .empty{pointer-events:none;position:absolute;inset:auto 0 12%;color:var(--ink);text-align:center;background:none}
   @media(max-width:680px){nav span,h2 span{display:none}.knowledge .graph-header{gap:0;padding-inline:7px;grid-template-columns:auto 1fr auto}nav{justify-content:center;gap:0}nav button{padding:0 7px;font-size:.8rem}.toolbar .search-area,.toolbar .tool-button{width:40px}.graph-header h2{width:28px}.knowledge .filter-popover{right:-40px}.knowledge :is(.search-field,.search-results){right:-86px;width:calc(100vw - 24px)}}
 </style>

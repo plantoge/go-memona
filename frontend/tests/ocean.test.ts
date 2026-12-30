@@ -22,6 +22,18 @@ test('water stays behind the graph and releases all three GPU resources',()=>{
   assert.equal(disposed.size,3);
 });
 
+test('touch controls keep a comfortable zoom range and expose refresh',()=>{
+  const ocean=readFileSync(new URL('../src/lib/ocean.ts',import.meta.url),'utf8');
+  const lite=readFileSync(new URL('../src/lib/ocean-lite.ts',import.meta.url),'utf8');
+  const graph=readFileSync(new URL('../src/lib/components/KnowledgeGraph.svelte',import.meta.url),'utf8');
+  assert.match(ocean,/controls\.touches\.TWO=T\.TOUCH\.DOLLY_PAN/);
+  assert.match(ocean,/controls\.screenSpacePanning=true/);
+  assert.match(ocean,/controls\.dampingFactor=touch\?\.24/);
+  assert.match(lite,/Math\.min\(10,Math\.max\(\.45/);
+  assert.match(graph,/class="tool-button refresh-button"/);
+  assert.match(graph,/Muat ulang data Ocean View/);
+});
+
 test('admin and workspace expose Memori only through the menu and keep Ocean mounted',()=>{
   const source=(path:string)=>readFileSync(new URL(`../src/${path}`,import.meta.url),'utf8');
   for(const app of ['App.svelte','UserApp.svelte']){

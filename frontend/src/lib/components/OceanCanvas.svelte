@@ -26,7 +26,7 @@
   export function reset(){stage?.reset();}
   export function zoom(f:number){stage?.zoom(f);}
 </script>
-<canvas class:gpu={three} bind:this={canvas} aria-label={three?'Laut memori 3D. Gulir untuk zoom, seret untuk memutar, klik kanan dan seret untuk menggeser.':'Laut memori. Gulir untuk zoom, seret untuk menggeser. Cari judul lewat header.'}></canvas>
+<canvas class:gpu={three} bind:this={canvas} aria-label={three?'Laut memori 3D. Seret untuk memutar. Gunakan dua jari untuk zoom dan geser. Dengan mouse, gulir untuk zoom atau seret dengan tombol kanan untuk menggeser.':'Laut memori. Geser dengan satu jari, cubit atau gulir untuk zoom. Cari judul lewat header.'}></canvas>
 <canvas bind:this={overlay} aria-hidden="true"></canvas>
 {#if failed && data.nodes.length}
   <select aria-label="Kanvas tidak tersedia, pilih memori" onchange={e=>onselect(e.currentTarget.value)}><option value="">Pilih memori…</option>{#each data.nodes as n}<option value={n.id}>{n.title}</option>{/each}</select>
