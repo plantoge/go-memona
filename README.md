@@ -2,6 +2,8 @@
 
 Memona menyimpan memori proyek untuk manusia dan agen AI. Dashboard admin dan ruang pengguna Google/team terpisah; OpenCode/Hermes terhubung lewat API key. Login Google hanya aktif bila kredensial OAuth dikonfigurasi. Lihat [akun dan team](docs/akun-team.md) sebelum mengaktifkannya. Panduan ini untuk **instalasi baru di Linux** (bukan pemindahan data lama).
 
+Memona juga mendukung [pemasangan sebagai PWA](docs/pwa.md) di browser yang kompatibel melalui HTTPS/localhost. Koneksi server tetap diperlukan; catatan dan key tidak dicache untuk akses offline.
+
 Untuk agen coding, Memona dapat dipakai bersama Codebase Memory sebagai sumber struktur kode dan menyimpan rujukan kode pada `source` catatan. Indeks simbol Go lokal opsional tersedia melalui allowlist repository dan tool MCP `search_code_index`; lihat [batas dan konfigurasi indeks](docs/kode-repository.md). Tidak ada repository yang dipindai secara default.
 
 ## 1. Siapkan alat build

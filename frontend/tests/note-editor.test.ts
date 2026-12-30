@@ -6,13 +6,13 @@ const valid = { project: 'demo', kind: 'knowledge', title: 'Judul', content: '# 
 test('editor sends complete replacement content without metadata or response fields', () => {
   assert.deepEqual(noteEditorErrors(valid), {});
   assert.deepEqual(noteEditorInput({ ...valid, related_to: ['hidden'], revision: 7 } as typeof valid), valid);
-  assert.deepEqual(initialNoteInput(null, 'demo'), { ...valid, title: '', content: '' });
+  assert.deepEqual(initialNoteInput(null, 'demo'), { ...valid, kind: 'hub', title: '', content: '' });
 });
 test('editor validates byte bounds, slug, controls, required title and source evidence', () => {
   for (const change of [
     { project: '../bad' }, { kind: 'unknown' }, { title: '  ' }, { title: 'é'.repeat(101) },
     { title: 'bad\nvalue' }, { source: 'é'.repeat(1001) }, { source: 'bad\tvalue' },
-    { content: 'é'.repeat(32769) }, { content: '\0' }, { status: 'active' },
+    { content: '\ud800' }, { content: '\0' }, { status: 'active' },
     { status: 'verified', source: '' }, { kind: 'skill', status: 'verified', source: 'Evidence' },
   ]) assert.ok(Object.keys(noteEditorErrors({ ...valid, ...change })).length);
   assert.deepEqual(noteEditorErrors({ ...valid, status: 'verified', source: 'Evidence' }), {});

@@ -114,7 +114,7 @@ func (a *App) graphAPI(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Filter arsip tidak valid.")
 		return
 	}
-	all, err := a.notes.ListContext(r.Context())
+	all, err := a.notes.ScanQueryContext(r.Context(), query, func(n memory.Note) (memory.Note, error) { return n, nil })
 	if err != nil {
 		a.internal(w, err)
 		return

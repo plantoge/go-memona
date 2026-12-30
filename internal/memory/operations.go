@@ -175,7 +175,7 @@ func (s *Store) executeLocked(op Operation, input Input, author string, budget *
 	var n Note
 	switch op.Tool {
 	case "save_memory", "save_handoff":
-		if op.Tool == "save_handoff" {
+		if op.Tool == "save_handoff" && input.Kind != "hub" && input.Kind != "" {
 			input.Kind = "handoff"
 		}
 		n, err = s.createBudget(input, author, record, budget)
@@ -206,7 +206,17 @@ func (s *Store) rebuildOperationsBudget(budget *readBudget) error {
 	}
 	index := map[string]operationLocation{}
 	for _, id := range ids {
-		history, err := budget.history(s, id, false)
+		// Rebuild receipts with metadata only; never retain full revision bodies.
+		b := &readBudget{ctx: context.Background(), metadataOnly: true}
+		if budget != nil {
+			copy := *budget
+			b = &copy
+			b.metadataOnly = true
+		}
+		history, err := b.history(s, id, false)
+		if budget != nil {
+			budget.bytes, budget.entries = b.bytes, b.entries
+		}
 		if err != nil {
 			return err
 		}

@@ -4,7 +4,9 @@ Implementasi source/test ini tidak berarti deployment atau restart sudah dilakuk
 
 ## Urutan admission
 
-Host/origin/fetch-site, maksimum delapan request in-flight global, body 128 KiB, dan deadline request API/MCP tetap berlaku di boundary. Batas delapan mencakup autentikasi, audit kegagalan, request valid, dashboard, dan health; bukan pool delapan tambahan per kelas.
+Host/origin/fetch-site, maksimum delapan request in-flight global, dan deadline request API/MCP tetap berlaku di boundary. JSON umum maksimal 128 KiB; jalur catatan/MCP maksimal 16 MiB termasuk escaping/metadata. Hanya POST unggah multipart catatan yang tidak mempunyai batas total byte; metadata tetap dibatasi 64 KiB, transfer memiliki deadline sepuluh menit dan memerlukan autentikasi/CSRF/membership sebelum badan isi diproses. Unduhan lengkap juga mendapat deadline sepuluh menit; request biasa tetap lima detik. Batas delapan mencakup autentikasi, audit kegagalan, request valid, dashboard, dan health; bukan pool delapan tambahan per kelas. Lihat [catatan penuh](catatan-penuh.md).
+
+Pengecualian fetch-site untuk membuka aplikasi dari tautan luar dibatasi pada **GET `/`**, tanpa header Origin, dengan `Sec-Fetch-Mode: navigate` dan `Sec-Fetch-Dest: document`. Ini hanya menyajikan shell HTML publik; sesi yang valid tetap diperlukan untuk membaca data. Host/Origin diperiksa lebih dahulu, cookie/CSRF/CSP tidak berubah. Fetch/XHR, iframe/embed, POST/HEAD, API, MCP, `/workspace`, dan alias `/index.html` tidak mendapat pengecualian ini. Pengecualian callback Google dengan state/cookie yang valid tetap terpisah. Tidak ada redirect ke MCP atau login otomatis tanpa autentikasi. Tes regresi: `internal/server/root_navigation_test.go`.
 
 MCP memakai urutan berikut:
 

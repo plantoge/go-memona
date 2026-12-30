@@ -21,7 +21,8 @@ func (a *App) skillRevisionAPI(w http.ResponseWriter, r *http.Request) bool {
 		fail(w, 400, "Revisi sumber dan revisi terbaru diperlukan.")
 		return true
 	}
-	latest, err := a.notes.GetContext(r.Context(), id)
+	page, err := a.notes.ContentContext(r.Context(), id, 0, 0, 4)
+	latest := page.Note
 	if err != nil {
 		a.noteError(w, err)
 		return true
@@ -30,22 +31,16 @@ func (a *App) skillRevisionAPI(w http.ResponseWriter, r *http.Request) bool {
 		a.noteError(w, memory.ErrConflict)
 		return true
 	}
-	page, err := a.notes.HistoryPageContext(r.Context(), id, in.Source+1, 1)
-	if err != nil {
-		a.noteError(w, err)
-		return true
-	}
-	if len(page.Items) != 1 || page.Items[0].Revision != in.Source {
-		a.noteError(w, memory.ErrInvalid)
-		return true
-	}
-	source := page.Items[0]
-	n, err := a.notes.ReviseContext(r.Context(), id, in.Expected, memory.Input{Project: latest.Project, Kind: "skill", Title: source.Title, Content: source.Content, Source: source.Source, Status: "draft"}, "admin")
+	n, err := a.notes.RestoreSkillContentContext(r.Context(), id, in.Expected, in.Source, "admin")
 	if err != nil {
 		a.noteError(w, err)
 		return true
 	}
 	a.audit("admin", "skill.restore-content", id)
-	respond(w, 201, n)
+	if n.Content == "" {
+		respond(w, 201, fullContentReceipt{n.ID, n.Revision, true})
+	} else {
+		respond(w, 201, n)
+	}
 	return true
 }

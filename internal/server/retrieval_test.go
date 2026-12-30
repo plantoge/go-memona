@@ -106,7 +106,6 @@ func TestRetrievalValidation(t *testing.T) {
 		{"-project", "judul", ""}, {strings.Repeat("a", 65), "judul", ""},
 		{"p", "", "konten"}, {"p", " \t", "konten"}, {"p", strings.Repeat("t", 201), ""},
 		{"p", strings.Repeat("é", 101), ""}, {"p", "judul\n", ""}, {"p", "\xff", ""},
-		{"p", "judul", strings.Repeat("c", 65537)}, {"p", "judul", strings.Repeat("é", 32769)},
 		{"p", "judul", "\xff"}, {"p", "judul", "konten\x00"}, {"p", "judul", "konten\x1b"},
 	} {
 		if got, err := duplicateCandidates(context.Background(), nil, tc.project, tc.title, tc.content); !errors.Is(err, memory.ErrInvalid) || got != nil {
@@ -114,6 +113,7 @@ func TestRetrievalValidation(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ project, title, content string }{
+		{"p", "judul", strings.Repeat("c", 65537)}, {"p", "judul", strings.Repeat("é", 32769)},
 		{strings.Repeat("a", 64), strings.Repeat("t", 200), strings.Repeat("c", 65536)},
 		{"p-1", strings.Repeat("é", 100), strings.Repeat("é", 32768)},
 		{"global", "judul", ""}, {"p", "judul", "baris\nbaru\r\n\ttab"},

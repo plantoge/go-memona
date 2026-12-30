@@ -112,11 +112,12 @@ func TestReadBudgetBoundariesAndCancellation(t *testing.T) {
 	if names, err := b.names(fd); !errors.Is(err, ErrReadLimit) || names != nil {
 		t.Fatal("entry budget bypass", err)
 	}
-	b = readBudget{ctx: t.Context(), bytes: ReadMaxBytes - st.Size}
+	retainedBytes := st.Size - 1
+	b = readBudget{ctx: t.Context(), bytes: ReadMaxBytes - retainedBytes}
 	if _, err := b.revision(fd, "000001.md"); err != nil || b.bytes != ReadMaxBytes {
 		t.Fatal("exact byte budget failed", err)
 	}
-	b.bytes = ReadMaxBytes - st.Size + 1
+	b.bytes = ReadMaxBytes - retainedBytes + 1
 	if got, err := b.revision(fd, "000001.md"); !errors.Is(err, ErrReadLimit) || got.ID != "" {
 		t.Fatal("byte budget bypass", err)
 	}

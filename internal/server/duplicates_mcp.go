@@ -24,7 +24,7 @@ func addDuplicateTool(requestCtx context.Context, s *mcp.Server, a *App, k acces
 		if !k.Allows("read", in.Project) {
 			return nil, out, access.ErrDenied
 		}
-		if !validRetrievalProject(in.Project) || !validRetrievalText(in.Title, 200, false, true) || !validRetrievalText(in.Content, 65536, true, false) {
+		if !validRetrievalProject(in.Project) || !validRetrievalText(in.Title, 200, false, true) || !validRetrievalText(in.Content, -1, true, false) {
 			return nil, out, memory.ErrInvalid
 		}
 		notes, err := a.readableSnapshotContext(ctx, k)

@@ -37,16 +37,15 @@ func TestProjectSummaryLifecycle(t *testing.T) {
 	}
 	for _, invalid := range []Input{
 		{Project: "global", Kind: "fact", Title: "wrong kind", Status: "unverified", IsProjectSummary: flag(true)},
-		{Project: "other", Kind: "knowledge", Title: "oversize", Content: strings.Repeat("x", MaxSummaryBytes+1), Status: "unverified", IsProjectSummary: flag(true)},
 	} {
 		if _, err := s.Create(invalid, "tester"); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("invalid summary accepted: %v", err)
 		}
 	}
-	// Omission must not bypass the summary size constraint on revision.
-	in.IsProjectSummary, in.Content = nil, strings.Repeat("x", MaxSummaryBytes+1)
-	if _, err := s.Revise(first.ID, archived.Revision+1, in, "tester"); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("summary preservation bypass: %v", err)
+	// Overview priority does not impose a storage content quota.
+	in.IsProjectSummary, in.Content = nil, strings.Repeat("x", 8001)
+	if _, err := s.Revise(first.ID, archived.Revision+1, in, "tester"); err != nil {
+		t.Fatalf("full overview rejected: %v", err)
 	}
 }
 

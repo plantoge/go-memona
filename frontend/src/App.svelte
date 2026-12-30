@@ -1,14 +1,27 @@
 <script lang="ts">
+  import { fullContentForm } from './lib/full-content';
   import { onMount, tick, untrack } from 'svelte';
   import Notes from './lib/components/Notes.svelte';
+  import MemoryRoots from './lib/components/MemoryRoots.svelte';
+  let roots = $state(true);
+  function toggleRoots() {
+    closeDetail(); roots = !roots;
+    if (filters.project || filters.kind || filters.query) search('', '', '');
+  }
+  import ClearMemories from './lib/components/ClearMemories.svelte';
+  import type { Category, CategoryAction } from './lib/types';
+  let categories = $state<Category[]>([]);
   import Keys from './lib/components/Keys.svelte';
   import Projects from './lib/components/Projects.svelte';
   import type { Project, ProjectInput } from './lib/projects';
   import NoteDetail from './lib/components/NoteDetail.svelte';
   import NoteEditor from './lib/components/NoteEditor.svelte';
+  import MemoryModal from './lib/components/MemoryModal.svelte';
   import type { NoteInput } from './lib/note-editor';
   import Icon from './lib/components/Icon.svelte';
   import Storage from './lib/components/Storage.svelte';
+  import StorageFiles from './lib/components/StorageFiles.svelte';
+  import type { StorageFiles as StorageFileReport } from './lib/types';
   import Graph from './lib/components/KnowledgeGraph.svelte';
   import { EMPTY_GRAPH, graphData } from './lib/graph';
   import type { StorageHealth, GraphData, KeyUsage } from './lib/types';
@@ -19,6 +32,7 @@
   import { slidingPill } from './lib/sliding-pill';
   import { observeScrollChrome } from './lib/scroll-chrome';
   import ThemeControls from './lib/components/ThemeControls.svelte';
+  import PwaControls from './lib/components/PwaControls.svelte';
 
   let endpoint = $state('');
 
@@ -46,6 +60,9 @@
   let keyUsage = $state<Record<string, KeyUsage>>({});
   let activity = $state<Activity[]>([]);
   let storage = $state<StorageHealth | null>(null);
+  let storageFiles = $state<StorageFileReport | null>(null);
+  let filesLoading = $state(false), filesError = $state('');
+  let fileCursors = $state<string[]>([]), fileCursor = '', filesRequestID = 0;
   let graph = $state<GraphData>(EMPTY_GRAPH);
   let graphFilters = { query: '', project: '', archived: false };
   let loading = $state(false);
@@ -71,18 +88,19 @@
   const titles: Record<View, string> = {
     notes: 'Semua memori', skills: 'Pustaka skill', keys: 'MCP Server', activity: 'Aktivitas', storage: 'Penyimpanan', graph: 'Knowledge Graph', projects: 'Proyek',
   };
-  const mobileViews = [{ name: 'notes', label: 'Memori' }, { name: 'skills', label: 'Skill' }, { name: 'graph', label: 'Graf' }] as const;
+  const mobileViews = [{ name: 'notes', label: 'Memori' }, { name: 'graph', label: 'Graf' }] as const;
   const otherViews = ['projects', 'keys', 'activity', 'storage'] as const;
   const api = createAPI(() => { signedOut(); status = 'Sesi berakhir. Silakan masuk kembali.'; });
   function showError(e: unknown) { if (!isStale(e)) error = errorMessage(e); }
   function signedOut() {
+    filesRequestID++; storageFiles = null; filesLoading = false; filesError = ''; fileCursors = []; fileCursor = '';
     api.reset(); requestID++;
     creating = false; contentSaving = false;
     registry = []; registrySaving = false; latestKeyID = '';
     keyNext = ''; keyCursors = []; keyCursor = '';
     closeDetail(); menuOpen = false; detailSaving = false;
     session = 'out'; password = ''; token = ''; endpoint = '';
-    notes = []; keys = []; keyUsage = {}; activity = []; projects = []; storage = null;
+    notes = []; categories = []; keys = []; keyUsage = {}; activity = []; projects = []; storage = null;
     graph = EMPTY_GRAPH; graphFilters = { query: '', project: '', archived: false };
     filters = { query: '', project: '', kind: '' }; loading = false; saving = false;
     void tick().then(() => passwordField?.focus());
@@ -108,6 +126,7 @@
   async function loadProjects() {
     projectLoading = true;
     try {
+      categories = array(await api.request<Category[]>('/api/categories'));
       const [slugs, entries] = await Promise.all([
         api.request<string[] | null>('/api/projects'), api.request<Project[] | null>('/api/project-registry'),
       ]);
@@ -118,6 +137,7 @@
     finally { projectLoading = false; }
   }
   async function loadView(keyPageCursor = '') {
+    filesRequestID++; storageFiles = null; filesLoading = false; filesError = ''; fileCursors = []; fileCursor = '';
     const id = ++requestID;
     loading = true; error = ''; status = 'Memuat data…';
     // Never leave previous results presented as current after a failed request.
@@ -134,7 +154,9 @@
         if (id !== requestID) return;
         graph = graphData(result); status = `${graph.nodes.length} memori dan ${graph.edges.length} relasi dimuat.${graph.truncated ? ' Hasil dibatasi.' : ''}`;
       } else if (view === 'storage') {
-        const report = await api.request<StorageHealth>('/api/storage-health');
+        let report: StorageHealth;
+        try { report = await api.request<StorageHealth>('/api/storage-health'); }
+        finally { if (id === requestID) void loadStorageFiles(); }
         if (id !== requestID) return;
         storage = report; status = `Pemeriksaan penyimpanan: ${report.status}.`;
       } else if (view === 'keys') {
@@ -149,7 +171,7 @@
         if (id !== requestID) return;
         activity = result; status = `${activity.length} aktivitas dimuat.`;
       } else {
-        const params = new URLSearchParams({ q: filters.query, project: filters.project, kind: view === 'skills' ? 'skill' : filters.kind });
+        const params = new URLSearchParams({ q: filters.query, project: filters.project, kind: view === 'skills' ? 'skill' : '', category: filters.kind });
         const result = array(await api.request<Note[] | null>(`/api/notes?${params}`));
         if (id !== requestID) return;
         notes = result; status = `${notes.length} memori ditemukan.`;
@@ -163,6 +185,21 @@
     if (loading || saving || token) return;
     if (next && keyNext) { const cursor = keyNext; keyCursors = [...keyCursors, keyCursor]; void loadView(cursor); }
     else if (!next && keyCursors.length) { const cursor = keyCursors[keyCursors.length - 1]; keyCursors = keyCursors.slice(0, -1); void loadView(cursor); }
+  }
+  async function loadStorageFiles(cursor = '', cursors: string[] = []) {
+    const id = ++filesRequestID;
+    filesLoading = true; filesError = ''; storageFiles = null;
+    try {
+      const report = await api.request<StorageFileReport>(`/api/storage-files?${new URLSearchParams({ cursor })}`);
+      if (id !== filesRequestID) return;
+      storageFiles = report; fileCursor = cursor; fileCursors = cursors;
+    } catch (e) { if (id === filesRequestID && !isStale(e)) filesError = errorMessage(e); }
+    finally { if (id === filesRequestID) filesLoading = false; }
+  }
+  function changeFilePage(next: boolean) {
+    if (filesLoading || navLocked) return;
+    if (next && storageFiles?.next_cursor) void loadStorageFiles(storageFiles.next_cursor, [...fileCursors, fileCursor]);
+    else if (!next && fileCursors.length) void loadStorageFiles(fileCursors[fileCursors.length - 1], fileCursors.slice(0, -1));
   }
   async function switchView(next: View) {
     if (saving || registrySaving || contentSaving || detailSaving) { status = 'Tunggu sampai perubahan selesai sebelum berpindah menu.'; return; }
@@ -190,7 +227,7 @@
   async function openNote(id: string, { focus = false, keep = false } = {}) {
     const request = ++detailID;
     selectedNote = id;
-    detailOpen = !collectionView;
+    detailOpen = !collectionView || (roots && view === 'notes' && (detailOpen || focus));
     if (!keep) { detail = null; recent = []; }
     detailLoading = true; detailError = '';
     try {
@@ -213,7 +250,7 @@
   }
   function readNote(id: string, fromList = false) {
     if (detailSaving || contentSaving || (detailLoading && !fromList)) return;
-    if (collectionView) {
+    if (collectionView && !(roots && view === 'notes')) {
       if (fromList) returnToRow = id;
       reading = true;
     }
@@ -233,6 +270,23 @@
     (document.getElementById(`row-${returnToRow}`) || document.getElementById('results-heading'))?.focus();
   }
   function refresh() { void loadView(); void loadProjects(); }
+  async function changeCategory(action: CategoryAction, id: string, name: string, parentID?: string) {
+    saving = true; error = '';
+    try { categories = await api.request<Category[]>('/api/categories', 'POST', { action, id, name, parent_id: parentID }); status = 'Jenis catatan diperbarui.'; return true; }
+    catch (e) { showError(e); return false; } finally { saving = false; }
+  }
+  async function clearMemories(confirmation: string) {
+    if (navLocked || confirmation !== 'KOSONGKAN SEMUA MEMORI') return false;
+    saving = true; error = '';
+    try { await api.request('/api/notes-clear', 'POST', { confirmation }); requestID++; loading = false; closeDetail(); notes = []; graph = EMPTY_GRAPH; storage = null; filesRequestID++; storageFiles = null; filesLoading = false; fileCursors = []; fileCursor = ''; if (view === 'storage') void loadStorageFiles(); status = 'Seluruh catatan dan histori telah dihapus permanen.'; return true; }
+    catch (e) { showError(e); return false; } finally { saving = false; }
+  }
+  async function moveCategories(selected: Note[], category: string) {
+    detailSaving = true; error = ''; let moved = 0;
+    try { for (const n of selected) { await api.request(`/api/notes/${encodeURIComponent(n.id)}/category`, 'POST', { expected_revision: n.revision, category }); moved++; } closeDetail(); await loadView(); status = `${moved} catatan dipindahkan.`; }
+    catch (e) { showError(e); status = `${moved} catatan sudah dipindahkan; sisanya belum. Muat ulang sebelum mencoba lagi.`; }
+    finally { detailSaving = false; }
+  }
   async function loadHistory(before: number) {
     if (!detail || detailLoading || detailSaving) return;
     const id = detail.note.id, request = detailID;
@@ -269,13 +323,12 @@
     if (!create) detailSaving = true;
     error = ''; detailError = '';
     try {
-      const path = create ? '/api/notes' : `/api/notes/${encodeURIComponent(note!.id)}/revise`;
-      const result = await api.request<Note>(path, 'POST', create ? input : { ...input, expected_revision: note!.revision });
+      const result = await api.request<Note>('/api/notes/stream', 'POST', fullContentForm(input,create ? {} : {id:note!.id,expected_revision:note!.revision}));
       if (create) creating = false;
       if (session === 'in') {
         await Promise.all([loadView(), loadProjects()]);
         if (create) returnToRow = result.id;
-        if (create && collectionView) reading = true;
+        if (create && collectionView && !(roots && view === 'notes')) reading = true;
         if (create || request === detailID) await openNote(result.id, { keep: !create, focus: true });
       }
       return true;
@@ -377,7 +430,7 @@
 <p class="sr-only" role="status" aria-live="polite">{status}</p>
 {#snippet brandMark()}<span class="brand-mark" aria-hidden="true"><Icon name="mark" /></span>{/snippet}
 {#if session === 'out'}
-  <div class="utility-controls"><ThemeControls /></div>
+  <div class="utility-controls"><PwaControls /><ThemeControls /></div>
   <main id="main" class="login-wrap admin-login" aria-labelledby="login-title" tabindex="-1">
     <div class="login-card" data-reveal>
       <div class="brand">{@render brandMark()} memona</div>
@@ -390,7 +443,7 @@
 {:else if session === 'checking'}
   <main id="main" class="admin-login login-wrap" tabindex="-1"><p>Memeriksa sesi…</p></main>
 {:else if session === 'in'}
-  <div class="admin-shell">
+  <div class="admin-shell" class:with-roots={roots && view==='notes'}>
     <aside class="admin-rail" aria-label="Ruang kerja">
       <div class="brand">{@render brandMark()}<span class="sr-only">Memona</span></div>
       <nav class="slider" aria-label="Navigasi utama" use:slidingPill>
@@ -405,21 +458,29 @@
         <div class="admin-crumb" data-reveal><Icon name="projects" /><span>Ruang kerja</span><span aria-hidden="true">/</span><strong>{view === 'notes' ? 'Memori' : titles[view]}</strong></div>
         <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>
         <div class="admin-top-actions">
+          <PwaControls />
           <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" disabled={loading || detailLoading || navLocked} onclick={refresh}><Icon name="refresh" /></button>
           <ThemeControls />
         </div>
       </div>
+      {#if !roots || view!=='notes'}
       <header class="admin-page-heading" data-reveal="1">
+        {#if view==='notes'}<button class="secondary" disabled={navLocked} onclick={toggleRoots}>Memory Roots</button>{/if}
         <div><h1>{titles[view]}</h1>
           {#if collectionView}<p>{loading ? 'Memuat daftar…' : error ? 'Daftar belum tersedia.' : `${notes.length} ${view === 'skills' ? 'skill' : 'memori'} di ${new Set(notes.map(note => note.project)).size} proyek`}</p>{/if}
         </div>
-        {#if collectionView}<button type="button" class="primary new-note" aria-expanded={creating} aria-controls="new-note-editor" disabled={contentSaving || detailSaving} onclick={() => { creating = !creating; }}><Icon name={creating ? 'close' : 'plus'} /><span>{creating ? 'Tutup editor baru' : 'Memori baru'}</span></button>{/if}
+        {#if collectionView}<button type="button" class="primary new-note" aria-haspopup="dialog" disabled={navLocked} onclick={() => { error = ''; creating = true; }}><Icon name="plus" /><span>Memori baru</span></button>{/if}
       </header>
+      {/if}
       {#if error}<p id="error" role="alert">{error}</p>{/if}
       {#if collectionView}
-        <div id="new-note-editor" hidden={!creating}>{#if creating}<section class="panel" aria-label="Memori baru"><NoteEditor saving={contentSaving} project={filters.project} onduplicates={checkDuplicates} onsubmit={input => saveContent(input, true)} oncancel={() => { creating = false; }} /></section>{/if}</div>
+        {#if creating}<MemoryModal busy={contentSaving} {error} onclose={() => { creating = false; }}>{#snippet children(close)}<NoteEditor saving={contentSaving} project={filters.project} onduplicates={checkDuplicates} onsubmit={input => saveContent(input, true)} oncancel={close} />{/snippet}</MemoryModal>{/if}
+        {#if roots && view==='notes'}
+          <MemoryRoots {notes} {categories} {projects} project={filters.project} onproject={p=>search('',p,'')} scope={filters.project||'Semua proyek'} selected={detail?.note||null} truncated={detail?.content_truncated} loading={loading||detailLoading} busy={navLocked} onopen={n=>previewNote(n.id)} onmore={n=>readNote(n.id)} onmove={moveCategories} onchange={changeCategory} onlist={toggleRoots} onadd={()=>{error='';creating=true;}}/>
+          {#if detailError && !detailOpen}<p role="alert">{detailError}</p>{/if}
+        {:else}
         {#key view}
-          <Notes {notes} {projects} {loading} {projectLoading} skills={view === 'skills'} {reading} selected={selectedNote} busy={detailSaving || contentSaving} preview={!narrowReader} onsearch={search} onopen={id => readNote(id, true)} onpreview={previewNote}>
+          <Notes {notes} {categories} oncategorychange={changeCategory} onmove={moveCategories} {projects} {loading} {projectLoading} skills={view === 'skills'} {reading} selected={selectedNote} busy={saving || detailSaving || contentSaving} preview={!narrowReader} onsearch={search} onopen={id => readNote(id, true)} onpreview={previewNote}>
             {#snippet reader()}
               {#if selectedNote}
                 {#key selectedNote}
@@ -431,6 +492,7 @@
             {/snippet}
           </Notes>
         {/key}
+        {/if}
       {:else if view === 'graph'}
         <Graph data={graph} {projects} {loading} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
       {:else if view === 'keys'}
@@ -441,6 +503,8 @@
         <Projects entries={registry} knownSlugs={projects} {loading} saving={registrySaving} onsave={saveProject} />
       {:else if view === 'storage'}
         <Storage report={storage} {loading} onrefresh={() => { void loadView(); }} />
+        <ClearMemories busy={navLocked || loading} onclear={clearMemories} />
+        <StorageFiles report={storageFiles} loading={filesLoading} error={filesError} onrefresh={() => { void loadStorageFiles(); }} onpage={changeFilePage} hasPrevious={fileCursors.length > 0} />
       {:else}
         <section aria-labelledby="activity-heading"><h2 id="activity-heading">Aktivitas</h2><div class="stack" aria-busy={loading}>
           {#if loading}<p class="empty-state">Memuat aktivitas…</p>{:else}{#each activity as entry}<article class="activity-item"><p class="activity-time">{date(entry.time)}</p><h3>{entry.action}</h3><p class="muted">Pelaku: {entry.actor || '—'} · Target: {entry.target || '—'}</p></article>{:else}<p class="empty-state">Belum ada aktivitas yang tercatat.</p>{/each}{/if}
@@ -464,4 +528,4 @@
     </nav>
   </div>
 {/if}
-{#if detailOpen && session === 'in'}<NoteDetail {detail} contentFirst={view === 'graph'} loading={detailLoading} saving={detailSaving} error={detailError} onclose={closeDetail} onchange={changeNote} onopen={readNote} onhistory={loadHistory} onrestoreskill={restoreSkillContent} onduplicates={checkDuplicates} onsaveconnections={saveConnections} onsavecontent={input => saveContent(input)} />{/if}
+{#if detailOpen && session === 'in'}<NoteDetail {detail} contentFirst={view === 'graph'} loading={detailLoading} saving={detailSaving || contentSaving} error={detailError} onclose={closeDetail} onchange={changeNote} onopen={readNote} onhistory={loadHistory} onrestoreskill={restoreSkillContent} onduplicates={checkDuplicates} onsaveconnections={saveConnections} onsavecontent={input => saveContent(input)} />{/if}

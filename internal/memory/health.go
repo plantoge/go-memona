@@ -283,7 +283,7 @@ func (v *inspector) note(fd int, id string, latest map[string]Note, receipts map
 			continue
 		}
 		var st unix.Stat_t
-		if unix.Fstatat(fd, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil || !privateRegular(st) || st.Size < 0 || st.Size > 1<<20 {
+		if unix.Fstatat(fd, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil || !privateRegular(st) || st.Size < 0 {
 			v.issue("unsafe_revision")
 			valid = false
 			continue
@@ -294,7 +294,7 @@ func (v *inspector) note(fd int, id string, latest map[string]Note, receipts map
 			return
 		}
 		v.r.Integrity.Bytes += st.Size
-		n, err := readRevision(fd, name)
+		n, err := readRevisionContent(fd, name, &readBudget{ctx: v.ctx, metadataOnly: true}, false)
 		if err != nil || n.ID != id || name != revisionName(n.Revision) {
 			v.issue("corrupt_revision")
 			valid = false

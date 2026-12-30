@@ -11,7 +11,7 @@ import (
 )
 
 // MaxJSONResponseBytes limits buffered API JSON before any status is committed.
-// This is not a storage quota; large histories require pagination in a later UI.
+// This is not a storage quota; large content uses pages or Markdown downloads.
 const MaxJSONResponseBytes = 8 << 20
 
 var errResponseLimit = errors.New("response resource limit exceeded")

@@ -17,11 +17,12 @@ export function createAPI(onExpired: () => void) {
     async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
       const current = generation;
       const headers: Record<string, string> = { Accept: 'application/json' };
-      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      const multipart = body instanceof FormData;
+      if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
       if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
       let response: Response;
       try {
-        response = await fetch(path, { method, headers, credentials: 'same-origin', cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body) });
+        response = await fetch(path, { method, headers, credentials: 'same-origin', cache: 'no-store', body: body === undefined ? undefined : multipart ? body : JSON.stringify(body) });
       } catch {
         if (current !== generation) throw new APIError('Respons lama diabaikan.', 0, true);
         throw new APIError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');

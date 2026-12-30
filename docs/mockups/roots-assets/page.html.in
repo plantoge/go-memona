@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a27">
+  <title>Memona // Categorized Memory Roots</title>
+  <!-- Buat ulang: python3 docs/mockups/roots-assets/build.py -->
+  <style>{{css}}</style>
+</head>
+<body>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="file" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v6h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V5h7l3 3h8v4M2 20l3-9h18l-3 9z"/></symbol>
+    <symbol id="closed" viewBox="0 0 24 24"><path d="M3 5h7l3 3h8v12H3zM3 10h18"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m10 13 4-4M6 11 4 13a5 5 0 0 0 7 7l4-4a5 5 0 0 0 0-7M18 13l2-2a5 5 0 1 0-7-7L9 8a5 5 0 0 0 0 7"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 5v6a3 3 0 0 0 3 3h13m-5-5 5 5-5 5"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="M15 5l4 4M4 16l13-13 4 4-13 13-5 1z"/></symbol>
+    <symbol id="network" viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.4"/><circle cx="19" cy="5" r="2.4"/><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="19" r="2.4"/><path d="m7 7 10 10M7 17 17 7"/></symbol>
+    <symbol id="focus" viewBox="0 0 24 24"><path d="M9 8c2-3 7-6 13-6 0 6-3 11-6 13l-4 2-5-5zM9 8H5L2 12l5 1m9 2v4l-4 3-1-5M6 16q-3 1-3 5 4 0 5-3"/><circle cx="15.5" cy="8.5" r="2"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v6m-2 0h4m-4-6h2M12 7v.5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M20 10a8.5 8.5 0 1 0 0 5M20 4v6h-6m-2-2v5l3 1"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><path d="m9 4 1-2h4l1 2 2 1 3-.5 2 4-2 2v3l2 2-2 4-3-.5-2 1-1 2h-4l-1-2-2-1-3 .5-2-4 2-2v-3l-2-2 2-4 3 .5z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  </svg>
+  <header class="top">
+    <button class="icon" id="menu" aria-label="Open category manager" aria-controls="manager"><svg><use href="#list"/></svg></button>
+    <h1>MEMONA <span>//</span> <b>CATEGORIZED MEMORY ROOTS</b></h1>
+    <div class="badges">
+      <span id="active"><svg><use href="#network"/></svg><span></span></span>
+      <button id="allFiles" title="Find files (/)"><svg><use href="#file"/></svg><span></span></button>
+      <span class="live" title="Simulated session · no live server"><i></i>Go Watcher: Demo</span>
+    </div>
+  </header>
+  <div id="workspace">
+    <button id="shade" aria-label="Close side panel" hidden tabindex="-1"></button>
+    <aside id="manager" class="panel" aria-labelledby="categoryTitle">
+      <div class="bar"><h2 id="categoryTitle">Category manager</h2>
+        <button id="searchToggle" class="icon" aria-label="Search all files" title="Search all files (/)" aria-expanded="false" aria-controls="searchField"><svg><use href="#search"/></svg></button>
+        <button id="hideMenu" class="icon" aria-label="Close category manager"><svg><use href="#x"/></svg></button>
+      </div>
+      <div id="searchField" hidden><input id="query" type="search" aria-label="Search memories" placeholder="Find a file, text or tag…" autocomplete="off"></div>
+      <section class="categories">
+        <div class="sectionTitle"><h3>Category groups</h3><button class="icon" id="add" title="New memory in Hub" aria-label="New memory in Hub"><svg><use href="#plus"/></svg></button></div>
+        <div id="groups"></div>
+      </section>
+      <nav aria-label="Memory files" id="tree"></nav>
+    </aside>
+    <main aria-label="Interactive memory root graph">
+      <div id="board">
+        <div id="stage" aria-hidden="true"></div>
+        <button class="notice" id="scope" title="Reset category focus"><svg><use href="#focus"/></svg><span><strong></strong><small></small></span></button>
+        <button class="notice" id="guide" popovertarget="help" aria-label="How to explore the memory roots">
+          <svg><use href="#info"/></svg><span><strong>Interactive memory root graph</strong><small>Click any node to preview its contents</small></span>
+        </button>
+        <button id="session" title="Replay demo recall stream"><strong>Active session:</strong><span>CLI_Harness_Session_4</span><span>(Go WS @ 8080)</span></button>
+        <small id="recall">Recall Stream:<br>4.2k tokens</small>
+        <div id="nodes" role="group" aria-label="Memory roots"></div>
+        <div id="loading" role="status">Loading memory roots…<noscript> Enable JavaScript to view this graph.</noscript></div>
+      </div>
+      <div id="dock" class="panel" role="group" aria-label="Recall playback">
+        <button id="start" title="Play (Space)" aria-label="Play" class="icon"><svg><use href="#play"/></svg></button>
+        <button id="stop" title="Pause (Space)" aria-label="Pause" class="icon"><svg><use href="#pause"/></svg></button>
+        <button id="restart" title="Restart recall" aria-label="Restart recall" class="icon"><svg><use href="#reset"/></svg></button>
+        <div class="rail"><div id="events" aria-hidden="true"></div><input type="range" id="progress" min="0" max="1000" value="0" aria-label="Recall timeline"></div>
+        <button id="options" title="Playback settings" popovertarget="settings" aria-label="Playback settings" class="icon"><svg><use href="#gear"/></svg></button>
+      </div>
+    </main>
+    <aside id="inspector" class="panel" aria-label="Memory inspector">
+      <div class="bar"><h2>Inspector: <span id="name" aria-live="polite"></span></h2><button class="icon" id="hideInfo" aria-label="Close inspector"><svg><use href="#x"/></svg></button></div>
+      <section>
+        <div class="sectionTitle"><h3>Content</h3><button class="icon" id="edit" title="Edit memory" aria-label="Edit memory"><svg><use href="#pen"/></svg></button></div>
+        <pre id="content" tabindex="0" aria-label="Markdown content"></pre>
+      </section>
+      <section><h3>Tags</h3><div id="tags"></div></section>
+      <section><div class="sectionTitle"><h3>Backlinks</h3><svg><use href="#link"/></svg></div><div id="links"></div></section>
+      <section><h3>Category distribution</h3><div class="distribution"><div id="key"></div><div id="chart" aria-hidden="true"></div></div></section>
+    </aside>
+    <button id="reopen" class="panel icon" title="Open inspector" aria-label="Open inspector" aria-controls="inspector"><svg><use href="#file"/></svg></button>
+  </div>
+  <aside id="help" class="panel" popover>
+    <b>Explore the graph</b>
+    <p>Select a branch to focus its files. Select the same branch again to reset.</p>
+    <p>Open a node to read or edit a memory. Search finds files beyond the visible roots.</p>
+    <p><kbd>/</kbd> Search &nbsp; <kbd>Space</kbd> Play / pause &nbsp; <kbd>Esc</kbd> Close</p>
+    <small>Demo session. Changes last until you reload the page.</small>
+  </aside>
+  <aside id="settings" class="panel" popover>
+    <b>Playback settings</b>
+    <label>Speed <select id="speed"><option value="0.5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+    <label>Signal trails <input type="checkbox" id="trails" checked></label>
+    <label>File labels <input type="checkbox" id="labels" checked></label>
+  </aside>
+  <dialog class="panel" id="editor" aria-labelledby="editTitle">
+    <form>
+      <div class="bar"><h2 id="editTitle">Edit memory</h2><button type="button" class="icon" id="dismiss" aria-label="Close editor"><svg><use href="#x"/></svg></button></div>
+      <label>File name<input id="filename" required autofocus maxlength="96" placeholder="memory.md" aria-describedby="error"></label>
+      <p role="alert" id="error"></p>
+      <label>Category<select id="kind"></select></label>
+      <label>Tags<input id="keywords" placeholder="architecture, core-schema"></label>
+      <label>Markdown content<textarea id="body" rows="8" placeholder="## Memory"></textarea></label>
+      <small>Demo only. Changes are cleared on reload.</small>
+      <footer><button type="button" id="cancel">Cancel</button><button id="save" type="submit">Save</button></footer>
+    </form>
+  </dialog>
+  <output class="panel" hidden></output>
+  <script type="text/plain" id="licenses">{{licenses}}</script>
+  <script type="application/gzip" id="phaser-bundle">{{phaser}}</script>
+  {{scripts}}
+</body>
+</html>

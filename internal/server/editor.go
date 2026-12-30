@@ -25,7 +25,7 @@ func (a *App) editorAPI(w http.ResponseWriter, r *http.Request) bool {
 			return true
 		}
 		a.audit("admin", "note.create", n.ID)
-		respond(w, http.StatusCreated, n)
+		respond(w, http.StatusCreated, writeResponse(n))
 		return true
 	}
 	if !strings.HasPrefix(r.URL.Path, "/api/notes/") {
@@ -43,12 +43,20 @@ func (a *App) editorAPI(w http.ResponseWriter, r *http.Request) bool {
 		fail(w, http.StatusBadRequest, "Isi catatan dan revisi diperlukan.")
 		return true
 	}
+	if in.Kind == "" {
+		page, err := a.notes.ContentContext(r.Context(), parts[0], 0, 0, 4)
+		if err != nil {
+			a.noteError(w, err)
+			return true
+		}
+		in.Kind = page.Note.Kind
+	}
 	n, err := a.notes.ReviseContext(r.Context(), parts[0], in.ExpectedRevision, in.Input, "admin")
 	if err != nil {
 		a.noteError(w, err)
 		return true
 	}
 	a.audit("admin", "note.revise", n.ID)
-	respond(w, http.StatusOK, n)
+	respond(w, http.StatusOK, writeResponse(n))
 	return true
 }

@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import MarkdownEditor from './MarkdownEditor.svelte';
   import { kindLabels, statusLabel, type Note, type DuplicateCandidate } from '../types';
   import { initialNoteInput, noteEditorErrors, noteEditorInput, verificationTimeNow, type NoteInput, type NoteEditorErrors } from '../note-editor';
 
-  let { note = null, project = '', saving = false, onsubmit, oncancel, onduplicates }: {
-    note?: Note | null; project?: string; saving?: boolean;
+  let { note = null, project = '', scoped = false, saving = false, onsubmit, oncancel, onduplicates }: {
+    note?: Note | null; project?: string; scoped?: boolean; saving?: boolean;
     onsubmit: (input: NoteInput) => Promise<boolean>; oncancel: () => void;
     onduplicates?: (input: NoteInput, excludeID: string) => Promise<DuplicateCandidate[]>;
   } = $props();
@@ -21,6 +22,7 @@
   const currentText = $derived(JSON.stringify([input.project, input.title, input.content]));
   async function checkDuplicates() {
     if (!onduplicates || checking) return;
+    if(input.content_file){failure='Pemeriksaan kemiripan tidak membaca file besar. File tetap dapat disimpan utuh tanpa pemeriksaan.';return;}
     errors = noteEditorErrors(input); failure = '';
     if (Object.keys(errors).length) { await tick(); errorBox?.focus(); return; }
     const snapshot = currentText;
@@ -33,8 +35,9 @@
   let editorHeading: HTMLHeadingElement;
   onMount(() => { editorHeading?.focus(); });
   const busy = $derived(saving || pending);
-  const fields: ('project' | 'kind' | 'title' | 'content' | 'source' | 'status')[] = ['project', 'kind', 'title', 'content', 'source', 'status'];
-  const labels: Record<keyof NoteInput, string> = { project: 'Proyek', kind: 'Jenis', title: 'Judul', content: 'Isi Markdown', source: 'Sumber / bukti', status: 'Status', is_testing: 'Catatan testing', skill_metadata: 'Metadata skill', verified_at: 'Waktu verifikasi', needs_review: 'Perlu review' };
+  const contentBytes = $derived(input.content_file?.size ?? new TextEncoder().encode(input.content).length);
+  const fields: ('project' | 'kind' | 'title' | 'content' | 'source' | 'status')[] = ['project', 'title', 'content', 'source', 'status'];
+  const labels: Record<keyof NoteInput, string> = { project: 'Proyek', kind: 'Jenis', title: 'Judul', content: 'Isi Markdown', source: 'Sumber / bukti', status: 'Status', is_testing: 'Catatan testing', skill_metadata: 'Metadata skill', verified_at: 'Waktu verifikasi', needs_review: 'Perlu review', content_file:'File Markdown lengkap' };
   const fieldID = (field: string) => `${uid}-${field}`;
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -52,7 +55,7 @@
 
 <form class="note-editor" onsubmit={save} aria-busy={busy}>
   <h3 tabindex="-1" bind:this={editorHeading!}>{note ? 'Edit isi memori' : 'Buat memori'}</h3>
-  <p class="hint" id={`${uid}-help`}>{note ? 'Proyek dan jenis tidak dapat diubah. Ringkasan dan relasi dipertahankan; setiap simpan menambah revisi.' : 'Isi disimpan sebagai Markdown. Jangan masukkan secret atau data pribadi.'}</p>
+   <p class="hint" id={`${uid}-help`}>{note ? 'Jenis pilihan Anda dan relasi dipertahankan; setiap simpan menambah revisi. Pindahkan jenis melalui daftar memori.' : 'Catatan baru masuk hub. Simpan isi lengkap sebagai Markdown; pindahkan ke jenis pilihan Anda setelah menyimpan.'}</p>
   {#if note?.kind === 'skill' && note.status === 'active'}<p class="hint">Mengedit skill yang dipublikasikan akan mengembalikannya menjadi draf untuk ditinjau kembali.</p>{/if}
   {#if Object.keys(errors).length || failure}
     <div class="inline-error" role="alert" tabindex="-1" bind:this={errorBox!}>
@@ -62,7 +65,7 @@
     </div>
   {/if}
   <fieldset disabled={busy}>
-    {#each fields as field}
+    {#each fields.filter(field => !scoped || field !== 'project') as field}
       <div class="editor-field">
         <label for={fieldID(field)}>{labels[field]}{field === 'project' || field === 'kind' || field === 'title' || field === 'status' ? ' (wajib)' : ''}</label>
         {#if field === 'kind'}
@@ -74,7 +77,10 @@
             {#each input.kind === 'skill' ? ['draft'] : ['unverified', 'verified'] as status}<option value={status}>{statusLabel(status)}</option>{/each}
           </select>
         {:else if field === 'content'}
-          <textarea id={fieldID(field)} bind:value={input.content} rows="12" spellcheck="false" aria-invalid={errors[field] ? true : undefined} aria-describedby={errors[field] ? `${fieldID(field)}-error` : `${uid}-help`}></textarea>
+          <MarkdownEditor id={fieldID(field)} bind:value={input.content} disabled={busy || !!input.content_file} invalid={!!errors[field]} describedby={`${uid}-content-size ${errors[field] ? `${fieldID(field)}-error` : `${uid}-help`}`} />
+          <label for={`${uid}-file`}>Atau unggah file Markdown / teks lengkap</label>
+          <input id={`${uid}-file`} type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" onchange={event=>{input.content_file=event.currentTarget.files?.[0];}} />
+          <p id={`${uid}-content-size`} class="content-size">{(contentBytes / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 })} KiB · Tanpa batas ukuran tetap per catatan. Isi disimpan utuh, bukan diringkas. File yang dipilih menggantikan seluruh isi; kapasitas disk dan waktu transfer tetap berlaku.</p>
         {:else if field === 'source'}
           <textarea id={fieldID(field)} bind:value={input.source} rows="3" aria-invalid={errors[field] ? true : undefined} aria-describedby={errors[field] ? `${fieldID(field)}-error` : undefined}></textarea>
         {:else}
@@ -83,6 +89,7 @@
         {#if errors[field]}<p id={`${fieldID(field)}-error`} class="inline-error">{errors[field]}</p>{/if}
       </div>
     {/each}
+    {#if !scoped}<details open={!!errors.skill_metadata || !!errors.verified_at}><summary>Pengaturan lanjutan (opsional)</summary>
     {#if input.kind === 'skill'}<section aria-label="Metadata review skill"><h4>Metadata skill (opsional)</h4>
       <button type="button" class="secondary" onclick={() => { input.skill_metadata = { trigger: '', version: '', compatibility: [], test_evidence: '' }; compatibilityText = ''; }}>Isi / kosongkan metadata skill</button>
       {#if input.skill_metadata}
@@ -108,7 +115,8 @@
     {#if onduplicates}<section aria-label="Saran catatan serupa"><button type="button" class="secondary" disabled={checking} onclick={checkDuplicates}>{checking ? 'Memeriksa…' : 'Periksa catatan serupa'}</button>
       {#if checkedText === currentText}<p class="hint" role="status">{candidates.length ? `${candidates.length} kandidat serupa. Tinjau ID/revisi sebelum memilih memperbarui catatan lama. Simpan tetap membuat catatan/revisi sesuai editor ini.` : 'Tidak ditemukan kandidat di atas ambang kemiripan; bukan jaminan tidak ada duplikat.'}</p><ul>{#each candidates as candidate}<li><strong>{candidate.title}</strong> · revisi {candidate.revision} · skor leksikal {Math.round(candidate.score * 100)}%<p class="hint">{candidate.id} — {candidate.reason}</p></li>{/each}</ul>{/if}
       <p class="hint">Pemeriksaan opsional, hanya proyek yang sama; tidak menggabungkan atau menghapus catatan.</p></section>{/if}
-    <div class="actions"><button type="submit" class="primary">{busy ? 'Menyimpan…' : note ? 'Simpan revisi isi' : 'Buat memori'}</button><button type="button" class="secondary" onclick={oncancel}>Batal</button></div>
+    </details>{/if}
+    <div class="actions"><button type="submit" class="primary">{busy ? 'Menyimpan…' : 'Simpan'}</button><button type="button" class="secondary" onclick={oncancel}>Batal</button></div>
   </fieldset>
 </form>
 
@@ -118,6 +126,6 @@
   .editor-field { display: grid; gap: .4rem; min-width: 0; }
   textarea, input:not([type='checkbox']), select { width: 100%; box-sizing: border-box; }
   textarea { resize: vertical; }
-  textarea[spellcheck='false'] { font-family: monospace; }
+  .content-size { margin: 0; font-size: .8125rem; color: var(--muted); }
   input[readonly] { opacity: .8; }
 </style>

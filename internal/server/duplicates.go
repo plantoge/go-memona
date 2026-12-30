@@ -17,11 +17,11 @@ func (a *App) duplicatesAPI(w http.ResponseWriter, r *http.Request) bool {
 		Content   string `json:"content"`
 		ExcludeID string `json:"exclude_id"`
 	}
-	if decode(r, &in) != nil || !validRetrievalProject(in.Project) || !validRetrievalText(in.Title, 200, false, true) || !validRetrievalText(in.Content, 65536, true, false) {
+	if decode(r, &in) != nil || !validRetrievalProject(in.Project) || !validRetrievalText(in.Title, 200, false, true) || !validRetrievalText(in.Content, -1, true, false) {
 		a.noteError(w, memory.ErrInvalid)
 		return true
 	}
-	all, err := a.notes.ListContext(r.Context())
+	all, err := a.notes.ScanContext(r.Context(), func(n memory.Note) (memory.Note, error) { return n, nil })
 	if err != nil {
 		a.internal(w, err)
 		return true

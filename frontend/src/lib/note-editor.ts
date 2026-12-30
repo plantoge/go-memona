@@ -7,6 +7,7 @@ export interface NoteInput {
   verified_at?: string;
   needs_review?: boolean;
   skill_metadata?: SkillMetadata;
+  content_file?: File;
 }
 export type NoteEditorErrors = Partial<Record<keyof NoteInput, string>>;
 const bytes = (value: string) => new TextEncoder().encode(value).length;
@@ -22,7 +23,7 @@ export function verificationTimeNow(): string {
 
 export function initialNoteInput(note?: Note | null, project = ''): NoteInput {
   return {
-    project: note?.project ?? project, kind: note?.kind ?? 'knowledge',
+    project: note?.project ?? project, kind: note?.kind ?? 'hub',
     title: note?.title ?? '', content: note?.content ?? '', source: note?.source ?? '',
     status: note?.kind === 'skill' ? 'draft' : note?.status ?? 'unverified',
     ...(note?.is_testing ? { is_testing: true } : {}),
@@ -35,9 +36,9 @@ export function initialNoteInput(note?: Note | null, project = ''): NoteInput {
 export function noteEditorErrors(input: NoteInput): NoteEditorErrors {
   const errors: NoteEditorErrors = {};
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(input.project)) errors.project = 'Gunakan slug proyek 1–64 karakter: huruf kecil, angka, atau tanda hubung.';
-  if (!['fact', 'decision', 'knowledge', 'handoff', 'skill'].includes(input.kind)) errors.kind = 'Pilih jenis catatan yang tersedia.';
+  if (!['hub', 'fact', 'decision', 'knowledge', 'handoff', 'skill'].includes(input.kind)) errors.kind = 'Pilih jenis catatan yang tersedia.';
   if (!input.title.trim() || bytes(input.title) > 200 || controls.test(input.title)) errors.title = 'Judul wajib diisi, maksimal 200 byte, tanpa karakter kontrol.';
-  if (bytes(input.content) > 65536 || input.content.includes('\0')) errors.content = 'Isi maksimal 65536 byte dan tidak boleh memuat karakter NUL.';
+  if (/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(input.content) || input.content.includes('\0')) errors.content = 'Isi harus berupa teks Unicode valid tanpa karakter NUL.';
   if (bytes(input.source) > 2000 || controls.test(input.source)) errors.source = 'Sumber maksimal 2000 byte, tanpa karakter kontrol.';
   if (input.kind === 'skill' ? input.status !== 'draft' : !['unverified', 'verified'].includes(input.status)) errors.status = 'Skill harus berupa draf; catatan lain menggunakan belum diverifikasi atau terverifikasi.';
   if (input.status === 'verified' && !input.source.trim()) errors.source = 'Catatan terverifikasi memerlukan bukti di sumber.';
@@ -56,7 +57,7 @@ export function noteEditorErrors(input: NoteInput): NoteEditorErrors {
 export function noteEditorInput(input: NoteInput): NoteInput {
   if (Object.keys(noteEditorErrors(input)).length) throw new Error('Periksa isian catatan yang tidak valid.');
   // Do not spread a Note here: relation/overview flags must remain omitted.
-  return { project: input.project, kind: input.kind, title: input.title, content: input.content, source: input.source, status: input.status, ...(typeof input.is_testing === 'boolean' ? { is_testing: input.is_testing } : {}), ...(input.verified_at !== undefined ? { verified_at: input.verified_at } : {}), ...(typeof input.needs_review === 'boolean' ? { needs_review: input.needs_review } : {}), ...(input.skill_metadata ? { skill_metadata: { ...input.skill_metadata, compatibility: [...input.skill_metadata.compatibility] } } : {}) };
+  return { project: input.project, kind: input.kind, title: input.title, content: input.content, source: input.source, status: input.status, ...(typeof input.is_testing === 'boolean' ? { is_testing: input.is_testing } : {}), ...(input.verified_at !== undefined ? { verified_at: input.verified_at } : {}), ...(typeof input.needs_review === 'boolean' ? { needs_review: input.needs_review } : {}), ...(input.content_file ? {content_file:input.content_file} : {}), ...(input.skill_metadata ? { skill_metadata: { ...input.skill_metadata, compatibility: [...input.skill_metadata.compatibility] } } : {}) };
 }
 
 export interface ComparedLine { number: number; before: string | null; after: string | null; changed: boolean }

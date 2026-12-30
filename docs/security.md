@@ -17,7 +17,7 @@
 
 Limiter login **global per proses**, burst 5 dengan pengisian satu token setiap 12 detik; bukan per-IP atau per-user. Respons penolakan adalah HTTP 429 dengan `Retry-After: 12`. MCP memakai limiter global 30 request/detik, burst 60, sebelum autentikasi. Ini bukan kuota per-key: izin dan scope diperiksa per-key, tetapi semua klien berbagi anggaran request. Klien bermasalah bisa menghabiskan anggaran bersama; limiter bukan perlindungan DDoS lengkap.
 
-Sesi berlaku 8 jam; token sesi disimpan sebagai hash SHA-256 dan logout menandai sesi kedaluwarsa. Request body dibatasi 128 KiB. Header CSP, no-store, nosniff, frame denial, dan referrer-policy diterapkan; HSTS aktif saat `secure_cookies` true. Pemeriksaan boundary membandingkan Host dengan host `public_url`, menolak Origin berbeda bila header ada, dan menolak `Sec-Fetch-Site: cross-site`; mutasi admin tetap memerlukan CSRF.
+Sesi berlaku 8 jam; token sesi disimpan sebagai hash SHA-256 dan logout menandai sesi kedaluwarsa. JSON umum dibatasi 128 KiB, JSON catatan/MCP 16 MiB; unggah catatan multipart memakai spool disk dan deadline tanpa kuota isi tetap, dengan metadata 64 KiB. Detail [catatan penuh](catatan-penuh.md). Header CSP, no-store, nosniff, frame denial, dan referrer-policy diterapkan; HSTS aktif saat `secure_cookies` true. Pemeriksaan boundary membandingkan Host dengan host `public_url`, menolak Origin berbeda bila header ada, dan menolak `Sec-Fetch-Site: cross-site`; mutasi admin tetap memerlukan CSRF.
 
 ## API key agen
 

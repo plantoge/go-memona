@@ -24,7 +24,10 @@ type noteConnections struct {
 }
 type noteView struct {
 	memory.Note
-	Connections noteConnections `json:"connections"`
+	Connections      noteConnections `json:"connections"`
+	ContentTruncated bool            `json:"content_truncated,omitempty"`
+	NextOffset       int64           `json:"next_offset,omitempty"`
+	TotalBytes       int64           `json:"total_bytes,omitempty"`
 }
 
 func reference(n memory.Note) noteReference {
@@ -108,10 +111,13 @@ func (a *App) readableSnapshot(k access.Key) ([]memory.Note, error) {
 	return a.readableSnapshotContext(context.Background(), k)
 }
 func (a *App) readableSnapshotContext(ctx context.Context, k access.Key) ([]memory.Note, error) {
+	return a.readableQuerySnapshotContext(ctx, k, "")
+}
+func (a *App) readableQuerySnapshotContext(ctx context.Context, k access.Key, query string) ([]memory.Note, error) {
 	if err := authorizeQuery(k, queryInput{}); err != nil {
 		return nil, err
 	}
-	all, err := a.notes.ListContext(ctx)
+	all, err := a.notes.ScanQueryContext(ctx, query, func(n memory.Note) (memory.Note, error) { return n, nil })
 	if err != nil {
 		return nil, publicReadError(err)
 	}
@@ -143,10 +149,42 @@ func (a *App) readViewContext(ctx context.Context, k access.Key, id string) (not
 			if err != nil {
 				return noteView{}, publicReadError(err)
 			}
-			return noteView{n, links}, nil
+			return noteView{Note: n, Connections: links}, nil
 		}
 	}
 	return noteView{}, errors.New("note unavailable or access denied")
+}
+
+func (a *App) readPagedViewContext(ctx context.Context, k access.Key, in idInput) (noteView, error) {
+	if err := authorizeQuery(k, queryInput{}); err != nil {
+		return noteView{}, err
+	}
+	limit := in.Limit
+	if limit == 0 {
+		limit = memory.ContentPageBytes
+	}
+	page, err := a.notes.ContentContext(ctx, in.ID, in.Revision, in.Offset, limit)
+	if err != nil {
+		return noteView{}, publicReadError(err)
+	}
+	if !k.Allows("read", page.Note.Project) {
+		return noteView{}, errors.New("note unavailable or access denied")
+	}
+	all, err := a.notes.MetadataContext(ctx)
+	if err != nil {
+		return noteView{}, publicReadError(err)
+	}
+	authorized := []memory.Note{}
+	for _, n := range all {
+		if k.Allows("read", n.Project) {
+			authorized = append(authorized, n)
+		}
+	}
+	links, err := connectionsForContext(ctx, page.Note, authorized)
+	if err != nil {
+		return noteView{}, publicReadError(err)
+	}
+	return noteView{Note: page.Note, Connections: links, ContentTruncated: page.Truncated, NextOffset: page.NextOffset, TotalBytes: page.TotalBytes}, nil
 }
 func (a *App) authorizeMetadata(k access.Key, in memory.Input) error {
 	return a.authorizeMetadataContext(context.Background(), k, in)

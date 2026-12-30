@@ -1,5 +1,7 @@
 # Batas resource dan pembatalan — REL-06
 
+**Pembaruan catatan penuh Desember 2026:** batas 64 KiB isi/8000 byte ikhtisar dihapus. V2 memvalidasi badan secara streaming, metadata/preview tetap dibudget; batas 1 MiB canonical hanya berlaku pembaca format legacy. JSON catatan/MCP maksimal 16 MiB, unggah multipart atau chunk MCP untuk isi lebih besar. Read/skill per halaman, detail/riwayat memakai preview berlabel dan unduhan lengkap. `GetContext`/`HistoryContext` legacy masih memiliki budget isi yang ditahan 256 MiB; gunakan paging/download untuk dokumen besar. Riwayat/scan yang melewati timeout gagal eksplisit. Uraian baseline di bawah bukan pengganti [kontrak terkini catatan penuh](catatan-penuh.md), termasuk risiko rollback binary lama setelah penulisan V2.
+
 **Status terbaru:** increment baca dan integrasi lanjutan; REL-06 belum selesai. Context SQL dan pre-staging mutasi kini tersambung. Algoritme autentikasi/format Markdown/dependency tetap; registry menambah tabel metadata saat binary baru dibuka. Tidak ada aktivasi atau perubahan data aktif. Arah SaaS bukan migrasi yang disetujui.
 
 ## Tambahan integrasi lanjutan

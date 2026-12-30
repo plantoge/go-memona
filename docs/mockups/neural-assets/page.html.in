@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101736">
+  <title>Memona · Lautan Ingatan</title>
+  <!-- Buat ulang: python3 docs/mockups/neural-assets/build.py -->
+  <style>{{css}}</style>
+</head>
+<body>
+  <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="3.2"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8z" fill="currentColor"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m11 5-7 7 7 7M4 12h16"/></symbol>
+  </svg>
+  <main>
+    <div id="stage" aria-hidden="true"></div>
+    <header>
+      <h1>
+        <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><path fill="#a0f8e4" d="M3 31C4 17 9 10 18 7c3 11-4 20-15 24Z"/><path fill="#70d9e2" d="M11 33c6-12 13-17 26-18-2 14-14 20-26 18Z"/><path fill="#ffe8a6" d="M29 1q0 7 6 7-6 1-6 7-1-6-7-7 6 0 7-7Z"/></svg>
+        Memona <small>Demo</small>
+      </h1>
+      <div class="actions">
+        <button id="toggle" class="glass round" title="Jeda animasi" aria-label="Jeda animasi"><svg><use href="#pause"/></svg></button>
+        <button id="searchNotes" class="glass round" aria-label="Cari dan lihat semua catatan" title="Cari dan lihat semua catatan (/)"><svg><use href="#search"/></svg></button>
+        <button class="primary" id="add" aria-label="Catatan baru" title="Catatan baru"><svg><use href="#plus"/></svg><span>Catatan baru</span></button>
+      </div>
+    </header>
+    <div id="loading" role="status">Menyelam ke lautan ingatan…<noscript> Buka file ini di browser dengan JavaScript aktif.</noscript></div>
+    <button id="spirit" hidden aria-label="Kirim gelombang cahaya ke semua catatan" title="Sentuh untuk mengirim gelombang cahaya"></button>
+    <div id="nodes" role="group" aria-label="Gelembung catatan"></div>
+    <p id="empty" role="status" class="glass" hidden>Belum ada catatan di kategori ini.</p>
+    <div id="pager" class="glass" hidden>
+      <button id="prev" class="round" aria-label="Catatan sebelumnya"><svg><use href="#next"/></svg></button>
+      <span></span>
+      <button id="more" class="round" aria-label="Catatan berikutnya"><svg><use href="#next"/></svg></button>
+    </div>
+    <nav id="groups" class="glass" aria-label="Kategori catatan"></nav>
+    <output class="glass" hidden></output>
+  </main>
+  <dialog id="library" aria-labelledby="listTitle">
+    <div class="bar"><h2 id="listTitle">Semua catatan</h2><button class="round" aria-label="Tutup daftar" data-close><svg><use href="#close"/></svg></button></div>
+    <label id="finder"><svg><use href="#search"/></svg><input id="find" type="search" placeholder="Cari judul atau isi catatan…" aria-label="Cari judul atau isi catatan" autofocus></label>
+    <div id="results"></div>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editTitle">
+    <div class="bar">
+      <button class="round" id="return" aria-label="Kembali ke daftar" hidden><svg><use href="#back"/></svg></button>
+      <canvas id="portrait" width="128" height="128" aria-hidden="true"></canvas>
+      <h2 id="editTitle">Catatan baru</h2>
+      <button class="round" aria-label="Tutup editor" data-close><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="fields">
+      <input id="heading" placeholder="Judul catatan" aria-label="Judul" required autofocus aria-describedby="issue">
+      <p id="issue" role="alert"></p>
+      <textarea id="bodyText" aria-label="Isi catatan" rows="6" placeholder="Tuliskan yang ingin kamu ingat…"></textarea>
+      <div class="footer">
+        <label><i></i><select id="kind" aria-label="Kategori"></select></label>
+        <button id="cancel">Batal</button>
+        <button class="primary" id="save">Simpan</button>
+      </div>
+      <small>Demo · Perubahan hilang saat halaman dimuat ulang.</small>
+    </div>
+  </dialog>
+  <script type="text/plain" id="licenses">{{licenses}}</script>
+  <script type="application/gzip" id="phaser-bundle">{{phaser}}</script>
+  {{scripts}}
+</body>
+</html>

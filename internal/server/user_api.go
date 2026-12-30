@@ -31,6 +31,35 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api/user/")
+	if path == "notes/stream" && r.Method == "POST" {
+		ws, err := a.auth.UserWorkspace(r.Context(), user.ID, r.URL.Query().Get("workspace_id"))
+		if err != nil {
+			a.userAccessError(w, err)
+			return
+		}
+		a.streamNote(w, r, "user:"+user.ID, ws.Project)
+		return
+	}
+	if r.Method == "GET" && strings.HasPrefix(path, "notes/") {
+		parts := strings.Split(strings.TrimPrefix(path, "notes/"), "/")
+		if len(parts) == 2 && (parts[1] == "download" || parts[1] == "content-page") {
+			ws, err := a.auth.UserWorkspace(r.Context(), user.ID, r.URL.Query().Get("workspace_id"))
+			if err != nil {
+				a.userAccessError(w, err)
+				return
+			}
+			page, err := a.notes.ContentContext(r.Context(), parts[0], 0, 0, 4)
+			if err != nil || page.Note.Project != ws.Project || page.Note.Archived {
+				fail(w, 404, "Catatan tidak ditemukan.")
+				return
+			}
+			a.noteContentAPI(w, r, parts[0], parts[1] == "download")
+			return
+		}
+	}
+	if a.userCategoriesAPI(w, r, user.ID, path) {
+		return
+	}
 	switch {
 	case path == "workspaces" && r.Method == "GET":
 		if _, e = a.auth.EnsurePersonalWorkspace(r.Context(), user.ID); e != nil {
@@ -159,7 +188,7 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "Filter graph tidak valid.")
 			return
 		}
-		all, err := a.notes.ListContext(r.Context())
+		all, err := a.notes.ScanContext(r.Context(), func(n memory.Note) (memory.Note, error) { n.Content = excerpt(n.Content, 300); return n, nil })
 		if err != nil {
 			a.internal(w, err)
 			return
@@ -183,7 +212,7 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 			a.userAccessError(w, err)
 			return
 		}
-		all, err := a.notes.ListContext(r.Context())
+		all, err := a.notes.ScanContext(r.Context(), func(n memory.Note) (memory.Note, error) { n.Content = excerpt(n.Content, 300); return n, nil })
 		if err != nil {
 			a.internal(w, err)
 			return
@@ -224,7 +253,7 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.audit("user:"+user.ID, "memory.create", n.ID)
-		respond(w, 201, n)
+		respond(w, 201, writeResponse(n))
 	case strings.HasPrefix(path, "notes/") && (r.Method == "GET" || r.Method == "POST"):
 		id := strings.TrimPrefix(path, "notes/")
 		if id == "" || strings.Contains(id, "/") {
@@ -245,7 +274,8 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 			fail(w, 404, "Catatan tidak ditemukan.")
 			return
 		}
-		n, err := a.notes.GetContext(r.Context(), id)
+		initial, err := a.notes.ContentContext(r.Context(), id, 0, 0, memory.ContentPageBytes)
+		n := initial.Note
 		if errors.Is(err, memory.ErrNotFound) || errors.Is(err, memory.ErrInvalid) || (err == nil && (ws.Project != n.Project || n.Archived)) {
 			fail(w, 404, "Catatan tidak ditemukan.")
 			return
@@ -259,7 +289,13 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 				fail(w, 404, "Catatan tidak ditemukan.")
 				return
 			}
-			respond(w, 200, n)
+			page := initial
+			respond(w, 200, struct {
+				memory.Note
+				ContentTruncated bool  `json:"content_truncated"`
+				NextOffset       int64 `json:"content_next_offset"`
+				TotalBytes       int64 `json:"content_bytes"`
+			}{page.Note, page.Truncated, page.NextOffset, page.TotalBytes})
 			return
 		}
 		var in struct {
@@ -275,6 +311,9 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "Catatan tidak valid.")
 			return
 		}
+		if in.Kind == "" {
+			in.Kind = n.Kind
+		}
 		if n.Archived || in.Kind != n.Kind {
 			fail(w, 400, "Jenis catatan tidak dapat diubah.")
 			return
@@ -285,7 +324,7 @@ func (a *App) userAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.audit("user:"+user.ID, "memory.revise", updated.ID)
-		respond(w, 200, updated)
+		respond(w, 200, writeResponse(updated))
 	default:
 		fail(w, 404, "Tidak ditemukan.")
 	}

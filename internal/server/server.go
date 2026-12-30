@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/yuin/goldmark"
 	"golang.org/x/time/rate"
 	"memona/internal/access"
 	"memona/internal/codeindex"
@@ -166,7 +165,7 @@ func New(cfg Config, auth *access.Store, notes *memory.Store) (*App, error) {
 			return nil
 		}
 		return a.mcpServerContext(r.Context(), k)
-	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true, MaxRequestBodyBytes: 128 << 10})
+	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true, MaxRequestBodyBytes: 16 << 20})
 	// SDK localhost protection is replaced by an explicit configured Host allowlist
 	// below, so a legitimate tunnel Host is accepted without allowing arbitrary hosts.
 	mux.Handle("/mcp", a.secureMCP(mh))
@@ -206,7 +205,7 @@ func (a *App) boundary(next http.Handler) http.Handler {
 			fail(w, 403, "origin not allowed")
 			return
 		}
-		if r.Header.Get("Sec-Fetch-Site") == "cross-site" && !a.googleCallbackNavigation(r) {
+		if r.Header.Get("Sec-Fetch-Site") == "cross-site" && !publicRootNavigation(r) && !a.googleCallbackNavigation(r) {
 			fail(w, 403, "cross-site request denied")
 			return
 		}
@@ -217,15 +216,37 @@ func (a *App) boundary(next http.Handler) http.Handler {
 			fail(w, 503, "server busy; retry later")
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 128<<10)
+		// A single JSON transport budget is not a content storage quota.
+		limit := int64(128 << 10)
+		if r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/api/notes") || strings.HasPrefix(r.URL.Path, "/api/user/notes") || r.URL.Path == "/api/duplicate-candidates" {
+			limit = 16 << 20
+		}
+		streaming := r.Method == "POST" && (r.URL.Path == "/api/notes/stream" || r.URL.Path == "/api/user/notes/stream")
+		if !streaming {
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" {
-			ctx, cancel := context.WithTimeout(r.Context(), memory.ReadTimeout)
+			timeout := memory.ReadTimeout
+			if streaming || (r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/download")) {
+				timeout = 10 * time.Minute
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
 		next.ServeHTTP(w, r)
 	})
 }
+
+// The root only serves a public dashboard shell. A top-level browser navigation
+// from another site may open it, but never bypasses Host/Origin or API auth/CSRF.
+func publicRootNavigation(r *http.Request) bool {
+	return r.Method == http.MethodGet && r.URL.Path == "/" &&
+		r.Header.Get("Origin") == "" &&
+		r.Header.Get("Sec-Fetch-Mode") == "navigate" &&
+		r.Header.Get("Sec-Fetch-Dest") == "document"
+}
+
 func respond(w http.ResponseWriter, status int, v any) {
 	data, err := encodeBoundedJSON(v)
 	if err != nil {
@@ -312,7 +333,7 @@ func (a *App) admin(next http.Handler) http.Handler {
 	})
 }
 func (a *App) api(w http.ResponseWriter, r *http.Request) {
-	if a.editorAPI(w, r) || a.projectsAPI(w, r) || a.duplicatesAPI(w, r) || a.historyPageAPI(w, r) || a.skillRevisionAPI(w, r) {
+	if a.largeNotesAPI(w, r) || a.categoriesAPI(w, r) || a.editorAPI(w, r) || a.projectsAPI(w, r) || a.duplicatesAPI(w, r) || a.historyPageAPI(w, r) || a.skillRevisionAPI(w, r) {
 		return
 	}
 	if r.Method == http.MethodGet && r.URL.Path == "/api/graph" {
@@ -348,6 +369,8 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		})
 	case path == "request-security" && r.Method == "GET":
 		a.requestSecurityAPI(w)
+	case path == "storage-files" && r.Method == "GET":
+		a.storageFilesAPI(w, r)
 	case path == "storage-health" && r.Method == "GET":
 		report, err := a.notes.Health(r.Context())
 		if errors.Is(err, memory.ErrInspectBusy) {
@@ -412,7 +435,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		respond(w, 200, v)
 	case path == "projects" && r.Method == "GET":
-		notes, e := a.notes.ListContext(r.Context())
+		notes, e := a.notes.MetadataContext(r.Context())
 		if e != nil {
 			a.internal(w, e)
 			return
@@ -431,7 +454,11 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		sort.Strings(out)
 		respond(w, 200, out)
 	case path == "notes" && r.Method == "GET":
-		notes, e := a.notes.ListContext(r.Context())
+		if !validRetrievalText(r.URL.Query().Get("q"), 2000, true, false) {
+			a.noteError(w, memory.ErrInvalid)
+			return
+		}
+		notes, e := a.notes.ScanQueryContext(r.Context(), r.URL.Query().Get("q"), func(n memory.Note) (memory.Note, error) { return n, nil })
 		if e != nil {
 			a.internal(w, e)
 			return
@@ -444,11 +471,12 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 		}
 		project := r.URL.Query().Get("project")
 		kind := r.URL.Query().Get("kind")
+		category := r.URL.Query().Get("category")
 		for _, n := range notes {
 			if readFailure(w, r.Context().Err()) {
 				return
 			}
-			if (project == "" || n.Project == project) && (kind == "" || n.Kind == kind) {
+			if (project == "" || n.Project == project) && (kind == "" || n.Kind == kind) && (category == "" || n.CategoryID() == category) {
 				out = append(out, noteView{Note: n})
 			}
 		}
@@ -489,6 +517,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 			out = out[:500]
 		}
 		for i := range out {
+			out[i].Content = excerpt(out[i].Content, 300)
 			links, err := connectionsForContext(r.Context(), out[i].Note, notes)
 			if err != nil {
 				if !readFailure(w, err) {
@@ -523,11 +552,11 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			var b bytes.Buffer
-			if e = goldmark.Convert([]byte(n.Content), &b); e != nil {
+			if e = renderNoteMarkdown(n.Content, &b); e != nil {
 				a.internal(w, e)
 				return
 			}
-			all, err := a.notes.ListContext(r.Context())
+			all, err := a.notes.MetadataContext(r.Context())
 			if err != nil {
 				a.internal(w, err)
 				return
@@ -537,7 +566,7 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 				a.internal(w, err)
 				return
 			}
-			respond(w, 200, map[string]any{"note": noteView{n, links}, "html": b.String(), "history": history, "history_next_before": nextBefore})
+			respond(w, 200, map[string]any{"note": noteView{Note: n, Connections: links}, "html": b.String(), "history": history, "history_next_before": nextBefore})
 			return
 		}
 		if len(parts) == 2 && parts[1] == "connections" && r.Method == "POST" {
@@ -607,6 +636,9 @@ func (a *App) api(w http.ResponseWriter, r *http.Request) {
 	}
 }
 func matches(n memory.Note, q string) bool {
+	if n.ContentMatch != nil && n.ContentMatch.Exact {
+		return true
+	}
 	return strings.Contains(strings.ToLower(n.Title+"\n"+n.Content+"\n"+n.Source), q)
 }
 func sortNotes(notes []memory.Note) {

@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -62,17 +63,22 @@ type Note struct {
 	SkillMetadata    *SkillMetadata  `json:"skill_metadata,omitempty"`
 	VerifiedAt       string          `json:"verified_at,omitempty"`
 	NeedsReview      bool            `json:"needs_review,omitempty"`
+	Category         string          `json:"category,omitempty"`
 	operation        *operationRecord
+	contentHash      string
+	contentLength    int64
+	bodySource       *contentSource
+	ContentMatch     *ContentMatch `json:"-"`
 }
 
 type Input struct {
 	Project          string          `json:"project"`
-	Kind             string          `json:"kind"`
+	Kind             string          `json:"kind,omitempty" jsonschema:"Optional legacy behavior type. Omit for new notes: hub is the default. User categories are managed only in the dashboard."`
 	Title            string          `json:"title"`
 	Content          string          `json:"content"`
-	Status           string          `json:"status" jsonschema:"For fact/decision/knowledge/handoff use unverified or verified (verified requires source evidence). New skills must use draft. NEVER use active for ordinary notes; it is reserved for admin-published skills."`
+	Status           string          `json:"status" jsonschema:"Use unverified or verified for hub (verified requires source evidence). Legacy skills require draft. Never use active for ordinary notes."`
 	Source           string          `json:"source"`
-	IsProjectSummary *bool           `json:"is_project_summary,omitempty" jsonschema:"Optional project overview flag, knowledge notes only. Omit on revise to preserve; false clears. One nonarchived summary per project, content max 8000 bytes."`
+	IsProjectSummary *bool           `json:"is_project_summary,omitempty" jsonschema:"Optional project overview flag, hub/knowledge notes only. Omit on revise to preserve; false clears. One nonarchived overview per project. Context output budgets are separate from full stored content."`
 	IsTesting        *bool           `json:"is_testing,omitempty" jsonschema:"Optional explicit testing/example note flag. Omit on revise to preserve; false clears. Does not change status or permissions."`
 	RelatedTo        []string        `json:"related_to,omitempty" jsonschema:"Optional related note IDs in the SAME project, max 20. Omit on revise to preserve; empty array clears. Requires read and write when supplied."`
 	Supersedes       []string        `json:"supersedes,omitempty" jsonschema:"Optional IDs this note explicitly replaces, SAME project, max 20. Omit on revise to preserve; empty array clears. Requires read and write when supplied. No self links or cycles."`
@@ -92,6 +98,7 @@ type Input struct {
 // supporting flock, fsync, and renameat2(RENAME_NOREPLACE).
 type Store struct {
 	mu              sync.Mutex
+	rootPath        string
 	rootFD          int
 	notesFD         int
 	stagingFD       int
@@ -100,6 +107,9 @@ type Store struct {
 	operations      map[string]operationLocation
 	operationsDirty bool
 	writeFailures   WriteFailures
+	uploadMu        sync.Mutex
+	uploads         map[string]*pendingUpload
+	contentEpoch    uint64
 }
 
 // Open rejects symlinks in every component of root and beneath notes. All later
@@ -134,7 +144,7 @@ func Open(root string) (*Store, error) {
 		}
 		fd = next
 	}
-	s := &Store{rootFD: fd, notesFD: -1, stagingFD: -1, lockFD: -1}
+	s := &Store{rootPath: absolute, rootFD: fd, notesFD: -1, stagingFD: -1, lockFD: -1}
 	fail := func(err error) (*Store, error) { s.Close(); return nil, err }
 	s.lockFD, err = unix.Openat(fd, ".writer.lock", unix.O_RDWR|unix.O_CREAT|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0600)
 	if err != nil {
@@ -169,6 +179,9 @@ func Open(root string) (*Store, error) {
 	if err = s.rebuildOperations(); err != nil {
 		return fail(err)
 	}
+	if err = s.finishPurge(); err != nil {
+		return fail(err)
+	}
 	return s, nil
 }
 
@@ -193,6 +206,13 @@ func openDirectory(parent int, name string, create bool) (int, error) {
 }
 
 func (s *Store) Close() error {
+	s.uploadMu.Lock()
+	defer s.uploadMu.Unlock()
+	for id, u := range s.uploads {
+		u.file.Close()
+		unix.Unlinkat(s.stagingFD, u.name, 0)
+		delete(s.uploads, id)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -222,11 +242,11 @@ func validText(value string, max int, required bool) bool {
 func validate(input Input, author string, allowActive bool) error {
 	if !slugPattern.MatchString(input.Project) || !validText(input.Title, 200, true) ||
 		!validText(input.Source, 2000, false) || !validText(author, 200, true) ||
-		!utf8.ValidString(input.Content) || len(input.Content) > 64*1024 || strings.ContainsRune(input.Content, 0) {
+		!utf8.ValidString(input.Content) || strings.ContainsRune(input.Content, 0) {
 		return ErrInvalid
 	}
 	switch input.Kind {
-	case "fact", "decision", "knowledge", "handoff", "skill":
+	case "hub", "fact", "decision", "knowledge", "handoff", "skill":
 	default:
 		return ErrInvalid
 	}
@@ -272,6 +292,26 @@ func noteInput(n Note) Input {
 
 func sameInput(a, b Input) bool { return reflect.DeepEqual(a, b) }
 
+func sameStoredInput(a, b Note) bool {
+	if a.contentHash != "" || b.contentHash != "" {
+		if a.contentHash == "" {
+			h := sha256.Sum256([]byte(a.Content))
+			a.contentHash = hex.EncodeToString(h[:])
+			a.contentLength = int64(len(a.Content))
+		}
+		if b.contentHash == "" {
+			h := sha256.Sum256([]byte(b.Content))
+			b.contentHash = hex.EncodeToString(h[:])
+			b.contentLength = int64(len(b.Content))
+		}
+		if a.contentHash != b.contentHash || a.contentLength != b.contentLength {
+			return false
+		}
+		a.Content, b.Content = "", ""
+	}
+	return sameInput(noteInput(a), noteInput(b))
+}
+
 func (s *Store) Create(input Input, author string) (note Note, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -310,6 +350,17 @@ func (s *Store) create(input Input, author string, operation *operationRecord) (
 }
 
 func (s *Store) createBudget(input Input, author string, operation *operationRecord, budget *readBudget) (Note, error) {
+	return s.createBodyBudget(input, author, operation, nil, "", 0, budget)
+}
+
+func (s *Store) createStreamBudget(input Input, author string, source *contentSource, hash string, size int64, budget *readBudget) (Note, error) {
+	return s.createBodyBudget(input, author, nil, source, hash, size, budget)
+}
+
+func (s *Store) createBodyBudget(input Input, author string, operation *operationRecord, source *contentSource, hash string, size int64, budget *readBudget) (Note, error) {
+	if input.Kind == "" {
+		input.Kind = "hub"
+	}
 	if s.closed {
 		return Note{}, errClosed
 	}
@@ -323,6 +374,7 @@ func (s *Store) createBudget(input Input, author string, operation *operationRec
 	id := hex.EncodeToString(random[:])
 	n := Note{ID: id, Project: input.Project, Kind: input.Kind, Title: input.Title, Content: input.Content,
 		Status: input.Status, Source: input.Source, Author: author, Revision: 1, operation: operation}
+	n.bodySource, n.contentHash, n.contentLength = source, hash, size
 	applyMetadata(&n, input)
 	if err := s.validateConnectionsBudget(n, budget); err != nil {
 		return Note{}, err
@@ -351,6 +403,7 @@ func (s *Store) createBudget(input Input, author string, operation *operationRec
 	if err := moveExclusive(s.stagingFD, stage, s.notesFD, id); err != nil {
 		return Note{}, err
 	}
+	n.bodySource, n.contentHash, n.contentLength = nil, "", 0
 	return n, nil
 }
 
@@ -382,6 +435,7 @@ func reviseNoteBudget(s *Store, input Input, author string, budget *readBudget) 
 			return err
 		}
 		n.Project, n.Kind, n.Title, n.Content, n.Status, n.Source = input.Project, input.Kind, input.Title, input.Content, input.Status, input.Source
+		n.contentHash, n.contentLength, n.bodySource = "", 0, nil
 		applyMetadata(n, input)
 		if err := validate(noteInput(*n), author, false); err != nil {
 			return err
@@ -457,7 +511,16 @@ func (s *Store) changeLockedBudget(id string, expected int, author string, resto
 	if !idPattern.MatchString(id) || expected < 1 || !validText(author, 200, true) {
 		return Note{}, ErrInvalid
 	}
-	history, err := budget.history(s, id, true)
+	read := &readBudget{ctx: context.Background(), metadataOnly: true}
+	if budget != nil {
+		copy := *budget
+		read = &copy
+		read.metadataOnly = true
+	}
+	history, err := read.history(s, id, true)
+	if budget != nil {
+		budget.entries, budget.bytes = read.entries, read.bytes
+	}
 	if err != nil {
 		return Note{}, err
 	}
@@ -486,6 +549,31 @@ func (s *Store) changeLockedBudget(id string, expected int, author string, resto
 		return Note{}, err
 	}
 	defer unix.Close(fd)
+	if n.bodySource == nil && n.contentHash != "" {
+		// Metadata-only mutation: copy the verified immutable body incrementally,
+		// rather than retaining a potentially huge previous document in RAM.
+		bodyFD, err := unix.Openat(fd, revisionName(n.Revision-1), unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+		if err != nil {
+			return Note{}, errStorage
+		}
+		bodyFile := os.NewFile(uintptr(bodyFD), "revision-body")
+		defer bodyFile.Close()
+		var stat unix.Stat_t
+		if unix.Fstat(bodyFD, &stat) != nil {
+			return Note{}, errStorage
+		}
+		if n.contentLength > stat.Size {
+			return Note{}, errCorrupt
+		}
+		n.bodySource = &contentSource{io.NewSectionReader(bodyFile, stat.Size-n.contentLength-1, n.contentLength)}
+		if n.contentLength <= 64<<10 {
+			body, err := io.ReadAll(n.bodySource.file)
+			if err != nil {
+				return Note{}, errStorage
+			}
+			n.Content = string(body)
+		}
+	}
 	if err := budget.check(); err != nil {
 		return Note{}, err
 	}
@@ -493,10 +581,12 @@ func (s *Store) changeLockedBudget(id string, expected int, author string, resto
 	if err := writeRevision(s.stagingFD, fd, n); err != nil {
 		return Note{}, err
 	}
+	n.bodySource, n.contentHash, n.contentLength = nil, "", 0
 	return n, nil
 }
 
 func encode(n Note) []byte {
+	// Kept for legacy canonical validation/fixtures. New writes use V2.
 	n.SkillMetadata = cloneSkillMetadata(n.SkillMetadata)
 	metadata, _ := json.Marshal(storedNote{Note: n, Operation: n.operation})
 	return []byte("---\n" + string(metadata) + "\n---\n\n" + n.Content + "\n")
@@ -513,11 +603,10 @@ func writeRevision(staging, dir int, n Note) error {
 		return errStorage
 	}
 	file := os.NewFile(uintptr(fd), stage)
-	data := encode(n)
-	written, writeErr := file.Write(data)
+	writeErr := encodeRevision(file, n)
 	syncErr := file.Sync()
 	closeErr := file.Close()
-	if writeErr != nil || written != len(data) || syncErr != nil || closeErr != nil {
+	if writeErr != nil || syncErr != nil || closeErr != nil {
 		return errStorage
 	}
 	return moveExclusive(staging, stage, dir, fmt.Sprintf("%06d.md", n.Revision))
@@ -633,16 +722,17 @@ func validHistoryTransition(history []Note, n Note) bool {
 		}
 		// Archived records can only transition to an identical, restored
 		// record; archiving likewise preserves all user-editable fields.
-		if previous.Archived && (n.Archived || !sameInput(noteInput(n), noteInput(previous))) {
+		categoryOnly := n.Category != previous.Category && n.Archived == previous.Archived && sameStoredInput(n, previous)
+		if previous.Archived && !categoryOnly && (n.Archived || n.Category != previous.Category || !sameStoredInput(n, previous)) {
 			return false
 		}
-		if n.Archived && !sameInput(noteInput(n), noteInput(previous)) {
+		if n.Archived && !categoryOnly && (n.Category != previous.Category || !sameStoredInput(n, previous)) {
 			return false
 		}
-		if n.Status == "active" && !n.Archived && !previous.Archived {
-			oldInput := noteInput(previous)
-			oldInput.Status = "active"
-			if previous.Kind != "skill" || previous.Status != "draft" || !sameInput(noteInput(n), oldInput) {
+		if n.Status == "active" && !categoryOnly && !n.Archived && !previous.Archived {
+			oldNote := previous
+			oldNote.Status = "active"
+			if previous.Kind != "skill" || previous.Status != "draft" || !sameStoredInput(n, oldNote) {
 				return false
 			}
 		}
@@ -655,14 +745,11 @@ func readRevision(dir int, name string) (Note, error) {
 }
 
 func readRevisionBudget(dir int, name string, budget *readBudget) (Note, error) {
-	fd, err := unix.Openat(dir, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
-	if err != nil {
-		return Note{}, errCorrupt
-	}
-	file := os.NewFile(uintptr(fd), name)
-	defer file.Close()
-	var stat unix.Stat_t
-	if unix.Fstat(fd, &stat) != nil || stat.Mode&unix.S_IFMT != unix.S_IFREG || stat.Nlink != 1 || stat.Size > 1024*1024 {
+	return readRevisionContent(dir, name, budget, budget == nil || !budget.metadataOnly)
+}
+
+func readLegacyRevision(file *os.File, stat unix.Stat_t, budget *readBudget) (Note, error) {
+	if stat.Size > 1024*1024 {
 		return Note{}, errCorrupt
 	}
 	if budget != nil {
@@ -695,7 +782,8 @@ func readRevisionBudget(dir int, name string, budget *readBudget) (Note, error) 
 	}
 	n := stored.Note
 	n.operation = stored.Operation
-	if !validOperationRecord(n.operation) || !bytes.Equal(data, encode(n)) {
+	canonical := encode(n)
+	if !validOperationRecord(n.operation) || !bytes.Equal(data, canonical) {
 		return Note{}, errCorrupt
 	}
 	if validate(noteInput(n), n.Author, true) != nil || !idPattern.MatchString(n.ID) || n.Revision < 1 || n.Revision > 999999 {

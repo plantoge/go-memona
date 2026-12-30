@@ -15,7 +15,10 @@ test('graph-first detail has exclusive content-first and standard safe-rendered 
   const detail = source('lib/components/NoteDetail.svelte');
   assert.match(detail, /\{#if contentFirst\}\{@render article\(detail\.html\)\}\{\/if\}\s+\{@render metadata\(detail\.note\)\}\s+\{#if !contentFirst\}\{@render article\(detail\.html\)\}/);
   assert.doesNotMatch(detail, /\{@render article\([^)]*\.content\)|\{@html\s+(?:note\.content|detail\.note\.content)/);
-  assert.equal(Array.from(detail.matchAll(/\{@html /g)).length, 1);
+  assert.match(detail, /<NoteBody content=\{detail\.note\.content\} \{html\}/);
+  const body = source('lib/components/NoteBody.svelte');
+  assert.equal(Array.from(body.matchAll(/\{@html html\}/g)).length, 1);
+  assert.doesNotMatch(body, /\{@html\s+content\}/);
   const compiled = compile(detail,{filename:'NoteDetail.svelte',generate:'client'});
   assert.equal(compiled.warnings.length,0);
 });

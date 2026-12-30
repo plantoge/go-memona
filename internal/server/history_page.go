@@ -22,7 +22,7 @@ func (a *App) historyPageAPI(w http.ResponseWriter, r *http.Request) bool {
 			*target = n
 		}
 	}
-	page, err := a.notes.HistoryPageContext(r.Context(), id, before, limit)
+	page, err := a.notes.HistoryPreviewContext(r.Context(), id, before, limit)
 	if err != nil {
 		a.noteError(w, err)
 		return true

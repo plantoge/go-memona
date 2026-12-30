@@ -1,9 +1,11 @@
 package memory
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 const MaxRelations = 20
-const MaxSummaryBytes = 8000
 
 func validateMetadata(in Input) error {
 	if err := validateReviewMetadata(in); err != nil {
@@ -15,8 +17,8 @@ func validateMetadata(in Input) error {
 	if err := validateCodeReferences(in.CodeReferences); err != nil {
 		return err
 	}
-	if in.IsProjectSummary != nil && *in.IsProjectSummary && (in.Kind != "knowledge" || len(in.Content) > MaxSummaryBytes) {
-		return fmt.Errorf("%w: project summary must be knowledge with content at most 8000 bytes", ErrInvalid)
+	if in.IsProjectSummary != nil && *in.IsProjectSummary && (in.Kind != "knowledge" && in.Kind != "hub") {
+		return fmt.Errorf("%w: project overview must be knowledge or hub", ErrInvalid)
 	}
 	seen := map[string]bool{}
 	for _, group := range [][]string{in.RelatedTo, in.Supersedes} {
@@ -69,7 +71,16 @@ func (s *Store) validateConnectionsBudget(candidate Note, budget *readBudget) er
 	if !candidate.IsProjectSummary && len(candidate.RelatedTo)+len(candidate.Supersedes) == 0 {
 		return nil
 	}
-	all, err := budget.list(s)
+	metadataBudget := &readBudget{ctx: context.Background(), metadataOnly: true}
+	if budget != nil {
+		copy := *budget
+		metadataBudget = &copy
+		metadataBudget.metadataOnly = true
+	}
+	all, err := metadataBudget.list(s)
+	if budget != nil {
+		budget.bytes, budget.entries = metadataBudget.bytes, metadataBudget.entries
+	}
 	if err != nil {
 		return err
 	}

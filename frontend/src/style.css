@@ -163,6 +163,12 @@ main.graph-workspace .workspace-heading { margin-bottom: 12px; }
 .endpoint-field input { font-family: ui-monospace, monospace; font-size: .85rem; }
 .key-card { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass); overflow-wrap: anywhere; }
 .key-card p { font-size: .83rem; color: var(--muted); }
+.key-list { display: grid; min-width: 0; }
+button.key-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 56px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; text-align: left; }
+button.key-row:last-child { border-bottom: 0; }
+button.key-row:hover { background: var(--pale); }
+.key-row-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.key-row-status { flex-shrink: 0; white-space: nowrap; }
 .heading-with-icon { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .heading-with-icon h2, .heading-with-icon h3 { margin: 0; }
 .permission-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }

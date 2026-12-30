@@ -23,6 +23,10 @@ func dashboardAsset(w http.ResponseWriter, r *http.Request) {
 		name = "index.html"
 	case workspacePath, workspacePath + "/":
 		name = "workspace.html"
+	case "/manifest.webmanifest", "/sw.js", "/offline.html",
+		"/pwa/offline.css", "/pwa/offline.js", "/pwa/icon.svg",
+		"/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/icon-maskable-512.png", "/pwa/apple-touch-icon.png":
+		// Explicit public PWA allowlist; never expose arbitrary build files.
 	default:
 		if !fs.ValidPath(name) || !strings.HasPrefix(name, "assets/") {
 			assetNotFound(w, r)
@@ -40,6 +44,9 @@ func dashboardAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	contentType := mime.TypeByExtension(path.Ext(name))
+	if name == "manifest.webmanifest" {
+		contentType = "application/manifest+json"
+	}
 	if contentType == "" {
 		contentType = http.DetectContentType(content)
 	}

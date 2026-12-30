@@ -17,6 +17,14 @@ type HistoryPage struct {
 // page plus the preceding revision. Cursor is exclusive; zero starts at latest.
 // Pages are newest-first. Corruption anywhere fails closed, without partial data.
 func (s *Store) HistoryPageContext(ctx context.Context, id string, before, limit int) (HistoryPage, error) {
+	return s.historyPageContext(ctx, id, before, limit, false)
+}
+
+func (s *Store) HistoryPreviewContext(ctx context.Context, id string, before, limit int) (HistoryPage, error) {
+	return s.historyPageContext(ctx, id, before, limit, true)
+}
+
+func (s *Store) historyPageContext(ctx context.Context, id string, before, limit int, preview bool) (HistoryPage, error) {
 	out := HistoryPage{Items: []Note{}}
 	if !idPattern.MatchString(id) || before < 0 || limit < 1 || limit > 50 {
 		return out, ErrInvalid
@@ -61,7 +69,13 @@ func (s *Store) HistoryPageContext(ctx context.Context, id string, before, limit
 		if revision != i+1 {
 			return HistoryPage{}, errCorrupt
 		}
-		n, err := b.revision(fd, name)
+		selected := revision >= start && revision <= end
+		if preview && selected {
+			b.window = &contentWindow{limit: 16000}
+		} else {
+			b.window = nil
+		}
+		n, err := readRevisionContent(fd, name, &b, selected && !preview)
 		if err != nil {
 			return HistoryPage{}, err
 		}
@@ -69,6 +83,9 @@ func (s *Store) HistoryPageContext(ctx context.Context, id string, before, limit
 			return HistoryPage{}, errCorrupt
 		}
 		previous = []Note{n}
+		if b.window != nil {
+			n.Content = validPrefix(b.window.body.String())
+		}
 		if revision >= start && revision <= end {
 			out.Items = append(out.Items, n)
 		}

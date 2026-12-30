@@ -7,6 +7,7 @@
   import IntegrationGuide from './IntegrationGuide.svelte';
   import DatePicker from './DatePicker.svelte';
   import { rotationReady } from '../integration-guide';
+  import { keyIsActive, keyStatus, visibleKeys } from '../key-list';
 
   let { keys, keyUsage = {}, loading, saving, token, endpoint, error: serverError = '', latestKeyID = '', projectOptions = [], oncreate, onrevoke, ondismiss, onstatus }: {
     keys: APIKey[]; loading: boolean; saving: boolean; token: string; endpoint: string; error?: string;
@@ -39,10 +40,7 @@
   let modalHeading = $state<HTMLHeadingElement>();
   const busy = $derived(saving || pending);
   const modalError = $derived(error || serverError);
-
-  function keyStatus(key: APIKey) {
-    return key.revoked ? 'Dicabut' : key.expires_at && new Date(key.expires_at).getTime() < Date.now() ? 'Kedaluwarsa' : 'Aktif';
-  }
+  const listedKeys = $derived(visibleKeys(keys));
   async function open(next: 'create' | 'details' | 'revoke', key: APIKey | null = null, initialName = '') {
     if (busy) return;
     error = ''; feedback = ''; closingToken = false; selected = key; mode = next;
@@ -155,20 +153,13 @@
 
   <section class="panel key-manager" aria-labelledby="keys-heading">
     <div class="section-heading"><h2 id="keys-heading">Kunci akses</h2><button type="button" class="primary" disabled={busy} onclick={() => open('create')}><Icon name="plus" /><span>Buat kunci</span></button></div>
-    <div class="key-grid" aria-busy={loading}>
+    <div class="key-list" aria-busy={loading}>
       {#if loading}<p class="empty-state">Memuat kunci akses…</p>
-      {:else}{#each keys as key (key.id)}
-        <article class="key-card">
-          <div class="section-heading"><div class="heading-with-icon"><Icon name="key" /><h3>{key.name}</h3></div><span class="badge" class:revoked={key.revoked}>{keyStatus(key)}</span></div>
-          <code class="key-prefix">{key.prefix}…</code>
-          <p class="muted">Proyek: {(key.projects || []).join(', ') || '—'}</p>
-          <div class="permission-list" aria-label="Izin akses">{#each key.permissions || [] as permission}<span class="badge">{permission}</span>{/each}</div>
-          <p class="hint">Dibuat {date(key.created_at)}</p>
-          <p class="hint">Identitas audit: <code>key:{key.id}</code></p>
-          <p class="hint">{keyUsage[key.id] ? `Operasi terakhir tercatat: ${date(keyUsage[key.id].last_recorded_at)} · ${keyUsage[key.id].action}` : 'Tidak ditemukan operasi dalam 200 event audit terbaru.'} Bukan status online.</p>
-          <div class="key-card-actions"><button type="button" class="secondary" disabled={busy} onclick={() => open('details', key)} aria-label={`Lihat detail kunci ${key.name}`}>Lihat detail<Icon name="chevron" /></button>{#if !key.revoked}<button type="button" class="icon-button danger" disabled={busy} onclick={() => open('revoke', key)} aria-label={`Cabut akses kunci ${key.name}`} title="Cabut akses"><Icon name="trash" /></button>{/if}</div>
-        </article>
-      {:else}<div class="empty-state"><Icon name="key" /><h3>Belum ada kunci akses</h3><p>Buat kunci pertama untuk menghubungkan klien MCP Anda.</p></div>{/each}{/if}
+      {:else}{#each listedKeys as key (key.id)}
+        <button type="button" class="key-row" disabled={busy} onclick={() => open('details', key)} aria-haspopup="dialog" aria-label={`Lihat detail kunci ${key.name}, ${keyStatus(key)}`}>
+          <span class="key-row-name">{key.name}</span><span class="badge key-row-status" class:revoked={!keyIsActive(key)}>{keyStatus(key)}</span>
+        </button>
+      {:else}<div class="empty-state"><Icon name="key" /><h3>Belum ada kunci akses</h3><p>Tidak ada kunci yang belum dicabut. Buat kunci untuk menghubungkan klien MCP Anda.</p></div>{/each}{/if}
     </div>
   </section>
 </div>
@@ -197,7 +188,7 @@
     {:else if selected && mode === 'revoke'}
       <p>Cabut kunci <strong>{selected.name}</strong> ({selected.prefix}…)? Semua integrasi yang memakai kunci ini akan kehilangan akses.</p><p class="hint">Tindakan ini tidak dapat dibatalkan. Riwayat kunci tetap disimpan; tidak ada penghapusan permanen.</p><div class="modal-actions"><button type="button" class="secondary" disabled={busy} onclick={requestClose}>Batal</button><button type="button" class="danger" disabled={busy} onclick={revoke}>{busy ? 'Mencabut…' : 'Ya, cabut akses'}</button></div>
     {:else if selected}
-      <dl class="key-details"><dt>Nama</dt><dd>{selected.name}</dd><dt>Status</dt><dd>{keyStatus(selected)}</dd><dt>Awalan token</dt><dd><code>{selected.prefix}…</code></dd><dt>Izin</dt><dd>{(selected.permissions || []).join(', ') || '—'}</dd><dt>Proyek</dt><dd>{(selected.projects || []).join(', ') || '—'}</dd><dt>Dibuat</dt><dd>{date(selected.created_at)}</dd><dt>Kedaluwarsa</dt><dd>{selected.expires_at ? date(selected.expires_at) : 'Tidak ditentukan'}</dd></dl>
+      <dl class="key-details"><dt>Nama</dt><dd>{selected.name}</dd><dt>Status</dt><dd>{keyStatus(selected)}{selected.revoked ? ' — Dicabut' : !keyIsActive(selected) ? ' — Kedaluwarsa atau tanggal tidak valid' : ''}</dd><dt>Awalan token</dt><dd><code>{selected.prefix}…</code></dd><dt>Izin</dt><dd>{(selected.permissions || []).join(', ') || '—'}</dd><dt>Proyek</dt><dd>{(selected.projects || []).join(', ') || '—'}</dd><dt>Dibuat</dt><dd>{date(selected.created_at)}</dd><dt>Kedaluwarsa</dt><dd>{selected.expires_at ? date(selected.expires_at) : 'Tidak ditentukan'}</dd></dl>
       <p class="hint">Identitas audit: <code>key:{selected.id}</code>. {keyUsage[selected.id] ? `Operasi terakhir dalam jendela audit: ${date(keyUsage[selected.id].last_recorded_at)} (${keyUsage[selected.id].action}).` : 'Tidak ditemukan operasi dalam 200 event audit terbaru; bukan berarti belum pernah digunakan.'} Identitas aplikasi/perangkat tidak diverifikasi; status aktif bukan berarti online.</p>
       <p class="hint">Token dan izin kunci yang sudah dibuat tidak dapat diubah. Buat pengganti untuk konfigurasi baru; kunci asli tidak dicabut otomatis.</p><div class="modal-actions"><button type="button" class="secondary" disabled={!!rotationOld} onclick={() => open('create', selected)}><Icon name="refresh" /><span>Buat pengganti</span></button>{#if !selected.revoked}<button type="button" class="danger" onclick={() => open('revoke', selected)}>Cabut akses</button>{/if}</div>
     {/if}

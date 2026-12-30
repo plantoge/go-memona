@@ -17,7 +17,7 @@ Memona adalah memori bersama lintas sesi/harness. Baca panduan ini melalui `get_
 
 1. `get_context({"project":"nama-proyek"})`: konteks proyek dan global yang diizinkan. Tanpa project menggunakan global, bukan semua proyek. Global tidak otomatis diizinkan untuk key scope proyek tertentu.
 2. `search_memory({"project":"nama-proyek","query":"kata kunci","limit":20})`: ringkasan catatan nonarsip; tanpa project mencari semua proyek yang boleh dibaca. Filter kind opsional.
-3. `read_memory({"id":"ID_DARI_HASIL"})`: isi lengkap versi terbaru; memerlukan read. Jangan mengarang ID.
+3. `read_memory({"id":"ID_DARI_HASIL"})`: halaman isi versi terbaru; memerlukan read. Jika `content_truncated=true`, lanjutkan dengan `id`, `revision` yang sama dan `offset=next_offset`. `limit` 4–65536 byte (default 65536), batas halaman UTF-8, bukan batas penyimpanan. Gabungan halaman adalah isi lengkap. Jangan mengarang ID atau menganggap satu halaman sebagai seluruh catatan. `get_skill` memakai parameter/pola halaman yang sama.
 4. `get_memory_relations({"id":"ID_DARI_HASIL"})`: referensi terkait, menggantikan, dirujuk oleh, dan digantikan oleh; tidak memuat isi target otomatis. `read_memory`/`get_skill` juga menyertakan objek `connections`.
 5. Periksa `truncated` pada hasil dan `connections.truncated`; konteks/ringkasan bukan seluruh koleksi. Kondisi kode/layanan/test perlu diperiksa ulang, jangan menganggap memori lama sebagai keadaan sekarang.
 
@@ -40,7 +40,22 @@ Untuk pengujian sintetis, kirim is_testing=true pada save/revise; saat revise pe
 }
 ```
 
-Project adalah slug huruf kecil/angka/tanda hubung, maksimal 64 karakter. Gunakan global hanya untuk informasi lintas proyek dan jika diizinkan key. Jenis: fact (fakta), decision (keputusan), knowledge (pengetahuan/prosedur umum), handoff (checkpoint), skill (prosedur yang akan ditinjau admin). Title wajib maksimal 200 byte, content maksimal 65536 byte, source maksimal 2000 byte. Source boleh kosong untuk unverified/draft, tetapi field tetap disertakan. Untuk verified, source harus berisi referensi/bukti konkret.
+Project adalah slug huruf kecil/angka/tanda hubung, maksimal 64 karakter. Gunakan global hanya untuk informasi lintas proyek dan jika diizinkan key. Jenis: fact (fakta), decision (keputusan), knowledge (pengetahuan/prosedur umum), handoff (checkpoint), skill (prosedur yang akan ditinjau admin). Title wajib maksimal 200 byte, source maksimal 2000 byte. **Tidak ada batas ukuran tetap per isi catatan.** Isi harus UTF-8 valid tanpa NUL. Source boleh kosong untuk unverified/draft, tetapi field tetap disertakan. Untuk verified, source harus berisi referensi/bukti konkret.
+
+### Simpan penuh, bukan ringkasan
+
+Jika pengguna meminta menyimpan dokumen/catatan penuh, kirim isi aslinya **utuh**, termasuk bagian akhir, kode, daftar, dan detail yang relevan. Jangan mengganti isi dengan ringkasan atau memecahnya menjadi beberapa memori hanya untuk melewati batas transfer. Server menyimpan teks yang dikirim; server tidak otomatis membaca file/folder atau memulihkan bagian yang tidak dikirim agen. Tetap jangan menyimpan secret, data pasien, atau data pribadi tanpa izin.
+
+JSON HTTP/MCP satu pesan dibatasi 16 MiB sebagai perlindungan RAM; ini termasuk JSON escaping/metadata, bukan kuota isi catatan. Untuk isi yang melampauinya atau batas klien/harness, gunakan:
+
+1. `begin_memory_upload` dengan metadata catatan dan `content:""`. Untuk revisi, sertakan `id` dan `expected_revision`; project/kind tetap sama.
+2. `append_memory_upload` dengan `upload_id`, `offset` dan potongan UTF-8 maksimal 65536 byte. Teruskan semua teks berurutan dengan `next_offset` dari server. Setiap potongan harus berakhir di batas karakter UTF-8. Potongan ini bukan catatan terpisah atau ringkasan.
+3. `commit_memory_upload` setelah seluruh isi terkirim. Hanya commit yang berhasil menyimpan satu revisi penuh; hasil `content_stored_full:true` adalah receipt, bukan isi catatan. Untuk membuktikan isi, baca seluruh halaman revisi yang sama.
+4. `cancel_memory_upload` membuang unggahan sementara milik key itu, tidak menghapus catatan yang sudah commit.
+
+Unggahan bertahap hanya berlaku pada proses server yang sama, maksimal delapan aktif, kedaluwarsa setelah 30 menit tanpa aktivitas (dibersihkan pada operasi unggah berikutnya atau penutupan normal). Restart menghilangkan sesi unggah; sisa staging dari crash tidak dibersihkan otomatis. Retry potongan identik di offset yang sama aman. Retry commit sukses mengembalikan receipt sampai kedaluwarsa. Berbeda dari `operation_id`, receipt unggah tidak bertahan setelah restart. Setelah error disk/fsync atau hasil commit tidak pasti, periksa keadaan terbaru sebelum memulai ulang; jangan menganggap gagal berarti pasti belum tersimpan.
+
+Anggaran `get_context`, search, preview, dan respons tool tetap terpisah. Pratinjau dapat dipotong, tetapi isi tersimpan tidak. Cari metadata/ID dahulu, lalu baca bagian yang diperlukan. Dashboard menyediakan unduh Markdown lengkap untuk tiap revisi. Jangan mengaku seluruh isi sudah dibaca hanya dari preview/context.
 
 Setelah menyimpan, catat ID/revision. Gunakan `read_memory` untuk membuktikan isi jika key juga mempunyai read. Key write-only tidak boleh membaca; respons save adalah hasil yang baru ditulis. Jangan mengaku sudah menyimpan jika tool gagal atau belum dipanggil.
 
@@ -62,7 +77,7 @@ Pada revise, omission mempertahankan metadata; `verified_at:""` / `needs_review:
 
 ## Handoff
 
-`save_handoff` membutuhkan enam field yang sama; kind dipaksa handoff oleh server. Isi ringkas: tujuan, sudah dikerjakan, file/commit, verifikasi yang benar-benar dijalankan, kendala, dan langkah berikutnya. Buat setelah tahap penting, bukan hanya saat sesi ditutup. Jangan menyebut test lulus jika belum dijalankan.
+`save_handoff` dan `save_memory` memerlukan project, title, content, status, source. Untuk catatan baru **hilangkan kind atau gunakan hub**; jenis lama diterima hanya untuk kompatibilitas klien. Semua catatan baru masuk kategori pengguna `hub`; kategori dipindahkan hanya melalui dashboard dan dipertahankan saat agen merevisi isi. `category` adalah field hasil, bukan input MCP. `kind` legacy adalah tipe perilaku internal, bukan kategori pengguna. Simpan isi lengkap dan terstruktur: tujuan, konteks masalah, alasan keputusan, langkah yang berhasil/gagal, file/commit, verifikasi yang benar-benar dijalankan beserta hasilnya, kendala, dan langkah berikutnya. Jangan meringkas hingga detail penting hilang. Pisahkan topik panjang menjadi catatan terkait bila perlu. Buat setelah tahap penting, bukan hanya saat sesi ditutup. Jangan menyebut test lulus jika belum dijalankan.
 
 ## Ringkasan proyek dan relasi opsional
 
@@ -82,7 +97,7 @@ Field tambahan pada save/revise: `is_project_summary` (boolean), `related_to` (d
 }
 ```
 
-- Satu ringkasan nonarsip per proyek, hanya `knowledge`, isi maksimal 8000 byte. Cari/baca ringkasan yang ada sebelum membuatnya; perbarui isinya melalui revisi, bukan menambah ringkasan duplikat.
+- Satu ikhtisar nonarsip per proyek, hanya `hub`/`knowledge`, tanpa kuota isi tersimpan. Nama flag legacy `is_project_summary` berarti prioritas konteks; bukan instruksi untuk meringkas dokumen. Cari/baca ikhtisar yang ada sebelum membuatnya; perbarui melalui revisi. Anggaran keluaran konteks tetap berlaku.
 - Untuk menghubungkan, isi daftar dengan ID **nyata hasil baca**. Relasi hanya dalam proyek yang sama, maksimal 20 ID per jenis, tanpa duplikasi lintas kedua daftar dan tanpa menunjuk diri sendiri. Target arsip diperbolehkan dan ditandai. Siklus `supersedes` ditolak termasuk jika melewati catatan arsip; siklus terkait diperbolehkan.
 - `A.supersedes = [B.id]` berarti **A menggantikan B**, bukan sebaliknya. Gunakan hanya setelah keputusan eksplisit; ini mengganti keseluruhan relevansi catatan B, bukan satu paragraf. Untuk penggantian sebagian, gunakan `related_to` dan jelaskan perbedaan dalam isi.
 - Saat revise, field metadata yang tidak dikirim dipertahankan, `false` menghapus penanda ringkasan, `[]` mengosongkan daftar. Tidak ada hard delete; perubahan membuat revisi baru. Key write-only lama bisa merevisi konten tanpa metadata; metadata lama dipertahankan tetapi tidak ditampilkan pada responsnya.

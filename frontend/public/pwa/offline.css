@@ -1,0 +1,15 @@
+:root { color-scheme: dark light; font-family: system-ui, sans-serif; background: #100d19; color: #f7f4fc; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+main { width: min(100%, 480px); }
+img { border-radius: 16px; }
+.brand { font-weight: 700; letter-spacing: -.02em; }
+h1 { font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.25; }
+p { line-height: 1.65; }
+.hint { color: #c2b8d2; font-size: .9375rem; }
+button { font: inherit; font-weight: 650; border: 0; border-radius: 12px; background: #d0baff; color: #211432; padding: 12px 20px; min-height: 48px; cursor: pointer; margin: 12px 0; }
+button:hover { background: #dfceff; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
+a { display: inline-flex; align-items: center; min-height: 44px; color: #d0baff; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+@media (prefers-color-scheme: light) { :root { background: #f7f5fb; color: #211432; } .hint { color: #5d526c; } a { color: #654097; } button { background: #654097; color: #fff; } button:hover { background: #4e2c7b; } }

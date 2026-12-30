@@ -1,11 +1,26 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { rootsAssets } from './roots-assets';
 
 export default defineConfig({
   appType: 'mpa',
   plugins: [
     svelte(),
+    rootsAssets(),
+    {
+      name: 'memona-offline-version',
+      apply: 'build',
+      generateBundle() {
+        const files = ['sw.js', 'offline.html', 'pwa/offline.css', 'pwa/offline.js', 'pwa/icon-192.png'];
+        const hash = createHash('sha256');
+        for (const file of files) hash.update(readFileSync(new URL(`./public/${file}`, import.meta.url)));
+        const source = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8').replace('__MEMONA_OFFLINE_VERSION__', hash.digest('hex').slice(0, 16));
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+      },
+    },
     {
       name: 'memona-dev-routes',
       configureServer(server) {

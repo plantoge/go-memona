@@ -171,7 +171,7 @@ func TestHealthUnsafeEntriesNeverFollowed(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := s.Health(t.Context())
-	if err != nil || r.Integrity.Issues["unsafe_revision"] != 5 || r.Integrity.Issues["note_directory_unreadable"] != 1 || r.Integrity.Issues["unexpected_note_entry"] != 1 || r.Integrity.Complete {
+	if err != nil || r.Integrity.Issues["unsafe_revision"] != 4 || r.Integrity.Issues["corrupt_revision"] != 1 || r.Integrity.Issues["note_directory_unreadable"] != 1 || r.Integrity.Issues["unexpected_note_entry"] != 1 || r.Integrity.Complete {
 		t.Fatal(r, err)
 	}
 	data, _ := json.Marshal(r)

@@ -172,7 +172,6 @@ func TestValidation(t *testing.T) {
 		{"empty title", func(i *Input) { i.Title = "  " }},
 		{"title too long", func(i *Input) { i.Title = strings.Repeat("t", 201) }},
 		{"title control", func(i *Input) { i.Title = "bad\ntitle" }},
-		{"content too long", func(i *Input) { i.Content = strings.Repeat("x", 64*1024+1) }},
 		{"content NUL", func(i *Input) { i.Content = "bad\x00content" }},
 		{"invalid UTF8", func(i *Input) { i.Content = string([]byte{0xff}) }},
 		{"source too long", func(i *Input) { i.Source = strings.Repeat("s", 2001) }},

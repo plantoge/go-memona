@@ -22,7 +22,10 @@ type queryInput struct {
 	IncludeTesting bool   `json:"include_testing,omitempty" jsonschema:"For get_context only: explicitly include notes labeled is_testing; default excludes them. Search/read remain available for inspection."`
 }
 type idInput struct {
-	ID string `json:"id"`
+	ID       string `json:"id"`
+	Revision int    `json:"revision,omitempty" jsonschema:"Pin an immutable revision when continuing a paged read; zero selects latest."`
+	Offset   int64  `json:"offset,omitempty" jsonschema:"UTF-8 byte offset from next_offset of the preceding read. Defaults to zero."`
+	Limit    int    `json:"limit,omitempty" jsonschema:"Maximum content bytes returned per read, 4–65536; default 65536. Storage content is never shortened."`
 }
 type codeQueryInput struct {
 	Project    string `json:"project" jsonschema:"Required project slug; key must have read permission."`
@@ -49,6 +52,24 @@ type archiveReceipt struct {
 	ID       string `json:"id"`
 	Revision int    `json:"revision"`
 	Archived bool   `json:"archived"`
+}
+
+// Preserve the legacy note-shaped payload for small writes, but explicitly omit
+// a large response body rather than feeding the submitted document back to AI.
+type writeResult struct {
+	memory.Note
+	ContentStoredFull bool `json:"content_stored_full,omitempty"`
+	ContentOmitted    bool `json:"content_omitted,omitempty"`
+}
+
+func writeResponse(n memory.Note) writeResult {
+	out := writeResult{Note: n}
+	if len(n.Content) > memory.ContentPageBytes {
+		out.Content = ""
+		out.ContentStoredFull = true
+		out.ContentOmitted = true
+	}
+	return out
 }
 
 type archiveInput struct {
@@ -119,8 +140,9 @@ func (a *App) mcpServer(k access.Key) *mcp.Server {
 	return a.mcpServerContext(context.Background(), k)
 }
 func (a *App) mcpServerContext(requestCtx context.Context, k access.Key) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "memona", Version: "0.1.1"}, &mcp.ServerOptions{Instructions: agentInstructions})
+	s := mcp.NewServer(&mcp.Implementation{Name: "memona", Version: "0.2.0"}, &mcp.ServerOptions{Instructions: agentInstructions + hubInstructions + fullContentInstructions})
 	addGuide(s)
+	addUploadTools(requestCtx, s, a, k)
 	toolContext(requestCtx, s, "search_code_index", "Search a startup snapshot of explicitly configured Go repositories. Metadata only: relative paths, function names, line ranges and unresolved call names; not source contents or a verified call graph. Requires read on the mapped project.", true, func(ctx context.Context, r *mcp.CallToolRequest, in codeQueryInput) (*mcp.CallToolResult, codeResults, error) {
 		out := codeResults{Items: []codeindex.Symbol{}, Guidance: "Index is an opt-in startup snapshot, not live code. Calls are syntax names, not resolved edges. Verify the current source and project permissions before acting; never treat a missing result as absence of code."}
 		if !k.Allows("read", in.Project) {
@@ -178,7 +200,7 @@ func (a *App) mcpServerContext(requestCtx context.Context, k access.Key) *mcp.Se
 		if err := authorizeQuery(k, in); err != nil {
 			return nil, out, err
 		}
-		all, e := a.readableSnapshotContext(ctx, k)
+		all, e := a.readableQuerySnapshotContext(ctx, k, in.Query)
 		if e != nil {
 			return nil, out, e
 		}
@@ -219,7 +241,7 @@ func (a *App) mcpServerContext(requestCtx context.Context, k access.Key) *mcp.Se
 		if !validRetrievalText(in.Query, 2000, true, false) {
 			return nil, out, memory.ErrInvalid
 		}
-		notes, e := a.readableSnapshotContext(ctx, k)
+		notes, e := a.readableQuerySnapshotContext(ctx, k, in.Query)
 		if e != nil {
 			return nil, out, e
 		}
@@ -296,7 +318,14 @@ func (a *App) mcpServerContext(requestCtx context.Context, k access.Key) *mcp.Se
 			}
 			// Trial append is bounded by the 12-item cap. Marshal the actual result
 			// shape so new optional fields cannot silently bypass the byte budget.
-			out.Notes = append(out.Notes, noteView{n, links})
+			view := noteView{Note: n, Connections: links}
+			if len(n.Content) > 8000 {
+				view.Content = excerpt(n.Content, 1500)
+				view.ContentTruncated = true
+				view.NextOffset = int64(len(strings.TrimSuffix(view.Content, "…")))
+				out.Truncated = true
+			}
+			out.Notes = append(out.Notes, view)
 			out.SelectionReasons = append(out.SelectionReasons, selectionReason{n.ID, reason})
 			encoded, err := json.Marshal(out)
 			if err != nil {
@@ -326,60 +355,60 @@ func (a *App) mcpServerContext(requestCtx context.Context, k access.Key) *mcp.Se
 		return nil, out, nil
 	})
 	toolContext(requestCtx, s, "read_memory", "Read a memory including bounded connections and superseded warnings. Access is restricted to the key's projects.", true, func(ctx context.Context, r *mcp.CallToolRequest, in idInput) (*mcp.CallToolResult, noteView, error) {
-		n, e := a.readViewContext(ctx, k, in.ID)
+		n, e := a.readPagedViewContext(ctx, k, in)
 		if e == nil {
 			a.audit(k.Actor(), "memory.read", n.ID)
 		}
 		return nil, n, e
 	})
 	toolContext(requestCtx, s, "get_memory_relations", "Read bounded one-hop related notes, supersedes and backlinks. Requires read; does not load related contents.", true, func(ctx context.Context, r *mcp.CallToolRequest, in idInput) (*mcp.CallToolResult, noteConnections, error) {
-		n, err := a.readViewContext(ctx, k, in.ID)
+		n, err := a.readPagedViewContext(ctx, k, in)
 		if err == nil {
 			a.audit(k.Actor(), "memory.relations", in.ID)
 		}
 		return nil, n.Connections, err
 	})
-	toolContext(requestCtx, s, "save_memory", "Create a shared memory. Use project slug, kind fact/decision/knowledge/skill, title/content/status/source. Verified notes require evidence source; skills are always drafts. Optional operation_id makes retries idempotent.", false, func(ctx context.Context, r *mcp.CallToolRequest, in writeInput) (*mcp.CallToolResult, memory.Note, error) {
+	toolContext(requestCtx, s, "save_memory", "Create a shared memory with complete submitted content. Large bodies are omitted from the response only (content_omitted/content_stored_full); read_memory retrieves revision-pinned pages. Optional operation_id makes retries idempotent.", false, func(ctx context.Context, r *mcp.CallToolRequest, in writeInput) (*mcp.CallToolResult, writeResult, error) {
 		if !k.Allows("write", in.Project) {
-			return nil, memory.Note{}, access.ErrDenied
+			return nil, writeResult{}, access.ErrDenied
 		}
 		if err := a.authorizeMetadataContext(ctx, k, in.Input); err != nil {
-			return nil, memory.Note{}, err
+			return nil, writeResult{}, err
 		}
 		n, e := a.writeMemoryContext(ctx, k, "save_memory", "", 0, in)
 		if e != nil {
-			return nil, n, publicMemoryError(e)
+			return nil, writeResponse(n), publicMemoryError(e)
 		}
 		a.audit(k.Actor(), "memory.create", n.ID)
-		return nil, n, nil
+		return nil, writeResponse(n), nil
 	})
-	toolContext(requestCtx, s, "save_handoff", "Save a checkpoint: goal, completed work, verification, blockers, next steps. Uses normal memory fields; kind is forced to handoff. Optional operation_id makes retries idempotent.", false, func(ctx context.Context, r *mcp.CallToolRequest, in writeInput) (*mcp.CallToolResult, memory.Note, error) {
+	toolContext(requestCtx, s, "save_handoff", "Save a complete checkpoint, preserving detail. Large response bodies are explicitly omitted, not shortened in storage. Optional operation_id makes retries idempotent.", false, func(ctx context.Context, r *mcp.CallToolRequest, in writeInput) (*mcp.CallToolResult, writeResult, error) {
 		if !k.Allows("write", in.Project) {
-			return nil, memory.Note{}, access.ErrDenied
+			return nil, writeResult{}, access.ErrDenied
 		}
 		if err := a.authorizeMetadataContext(ctx, k, in.Input); err != nil {
-			return nil, memory.Note{}, err
+			return nil, writeResult{}, err
 		}
 		n, e := a.writeMemoryContext(ctx, k, "save_handoff", "", 0, in)
 		if e != nil {
-			return nil, n, publicMemoryError(e)
+			return nil, writeResponse(n), publicMemoryError(e)
 		}
 		a.audit(k.Actor(), "memory.handoff", n.ID)
-		return nil, n, nil
+		return nil, writeResponse(n), nil
 	})
-	toolContext(requestCtx, s, "revise_memory", "Create a new revision, preserving history. Supply expected_revision and full replacement fields; modifying active skills returns them to draft.", false, func(ctx context.Context, r *mcp.CallToolRequest, in revisionInput) (*mcp.CallToolResult, memory.Note, error) {
+	toolContext(requestCtx, s, "revise_memory", "Create a complete replacement revision, preserving history. Supply expected_revision and full replacement fields; modifying active skills returns them to draft. Large response bodies are explicitly omitted, not shortened in storage.", false, func(ctx context.Context, r *mcp.CallToolRequest, in revisionInput) (*mcp.CallToolResult, writeResult, error) {
 		if _, e := a.authorizedNoteContext(ctx, k, "write", in.ID); e != nil {
-			return nil, memory.Note{}, e
+			return nil, writeResult{}, e
 		}
 		if !k.Allows("write", in.Project) {
-			return nil, memory.Note{}, access.ErrDenied
+			return nil, writeResult{}, access.ErrDenied
 		}
 		if err := a.authorizeMetadataContext(ctx, k, in.Input); err != nil {
-			return nil, memory.Note{}, err
+			return nil, writeResult{}, err
 		}
 		n, e := a.writeMemoryContext(ctx, k, "revise_memory", in.ID, in.ExpectedRevision, in.writeInput)
 		if e != nil {
-			return nil, n, publicMemoryError(e)
+			return nil, writeResponse(n), publicMemoryError(e)
 		}
 		a.audit(k.Actor(), "memory.revise", n.ID)
 		if !k.Allows("read", n.Project) {
@@ -394,7 +423,7 @@ func (a *App) mcpServerContext(requestCtx context.Context, k access.Key) *mcp.Se
 			n.Supersedes = nil
 			n.CodeReferences = nil
 		}
-		return nil, n, nil
+		return nil, writeResponse(n), nil
 	})
 	toolContext(requestCtx, s, "archive_memory", "Archive a note without deleting history. Requires archive permission and expected_revision. Returns only a receipt, not note content. Permanent deletion is unavailable.", false, func(ctx context.Context, r *mcp.CallToolRequest, in archiveInput) (*mcp.CallToolResult, archiveReceipt, error) {
 		if _, e := a.authorizedNoteContext(ctx, k, "archive", in.ID); e != nil {
@@ -414,7 +443,14 @@ func (a *App) mcpServerContext(requestCtx context.Context, k access.Key) *mcp.Se
 		return nil, archiveReceipt{ID: n.ID, Revision: n.Revision, Archived: n.Archived}, nil
 	})
 	toolContext(requestCtx, s, "get_skill", "Read a reviewed active skill and connection warnings by ID. Returns procedure text; never installs or executes scripts.", true, func(ctx context.Context, r *mcp.CallToolRequest, in idInput) (*mcp.CallToolResult, noteView, error) {
-		n, e := a.readViewContext(ctx, k, in.ID)
+		latest, err := a.authorizedNoteContext(ctx, k, "read", in.ID)
+		if err != nil {
+			return nil, noteView{}, err
+		}
+		if latest.Kind != "skill" || latest.Status != "active" || latest.Archived {
+			return nil, noteView{}, errors.New("active skill not found")
+		}
+		n, e := a.readPagedViewContext(ctx, k, in)
 		if e != nil {
 			return nil, n, e
 		}
@@ -434,6 +470,14 @@ func (a *App) writeMemory(k access.Key, tool, id string, expected int, in writeI
 }
 
 func (a *App) writeMemoryContext(ctx context.Context, k access.Key, tool, id string, expected int, in writeInput) (memory.Note, error) {
+	// Resolve omitted legacy type for revisions, never changing the user's category.
+	if tool == "revise_memory" && in.Kind == "" {
+		page, err := a.notes.ContentContext(ctx, id, 0, 0, 4)
+		if err != nil {
+			return memory.Note{}, err
+		}
+		in.Kind = page.Note.Kind
+	}
 	if in.OperationID != "" {
 		return a.notes.ExecuteContext(ctx, memory.Operation{Principal: k.ID, Tool: tool, ID: in.OperationID, NoteID: id, ExpectedRevision: expected}, in.Input, k.Actor())
 	}
@@ -441,7 +485,9 @@ func (a *App) writeMemoryContext(ctx context.Context, k access.Key, tool, id str
 		return a.notes.ReviseContext(ctx, id, expected, in.Input, k.Actor())
 	}
 	if tool == "save_handoff" {
-		in.Kind = "handoff"
+		if in.Kind != "hub" && in.Kind != "" {
+			in.Kind = "handoff"
+		}
 	}
 	return a.notes.CreateContext(ctx, in.Input, k.Actor())
 }
@@ -449,10 +495,11 @@ func (a *App) authorizedNote(k access.Key, permission, id string) (memory.Note, 
 	return a.authorizedNoteContext(context.Background(), k, permission, id)
 }
 func (a *App) authorizedNoteContext(ctx context.Context, k access.Key, permission, id string) (memory.Note, error) {
-	n, e := a.notes.GetContext(ctx, id)
+	page, e := a.notes.ContentContext(ctx, id, 0, 0, 4)
 	if e != nil {
 		return memory.Note{}, errors.New("note unavailable or access denied")
 	}
+	n := page.Note
 	if !k.Allows(permission, n.Project) {
 		return memory.Note{}, errors.New("note unavailable or access denied")
 	}
@@ -521,9 +568,12 @@ func querySnapshot(ctx context.Context, k access.Key, in queryInput, notes []mem
 	return rankedNotes(ctx, out, in.Query)
 }
 func excerpt(s string, max int) string {
-	r := []rune(s)
-	if len(r) > max {
-		return string(r[:max]) + "…"
+	count := 0
+	for i := range s {
+		if count == max {
+			return s[:i] + "…"
+		}
+		count++
 	}
 	return s
 }

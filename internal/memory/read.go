@@ -23,9 +23,13 @@ const ReadTimeout = 5 * time.Second
 var ErrReadLimit = errors.New("memory: read resource limit exceeded")
 
 type readBudget struct {
-	ctx     context.Context
-	entries int
-	bytes   int64
+	ctx          context.Context
+	entries      int
+	bytes        int64
+	metadataOnly bool
+	window       *contentWindow
+	sink         io.Writer
+	matcher      *streamMatcher
 }
 
 func (b *readBudget) check() error {
@@ -84,9 +88,6 @@ func (b *readBudget) revision(dir int, name string) (Note, error) {
 }
 
 func (b *readBudget) history(s *Store, id string, latestOnly bool) ([]Note, error) {
-	if b == nil {
-		return s.history(id)
-	}
 	if err := b.check(); err != nil {
 		return nil, err
 	}
@@ -117,7 +118,21 @@ func (b *readBudget) history(s *Store, id string, latestOnly bool) ([]Note, erro
 		if revision != i+1 {
 			return nil, errCorrupt
 		}
-		n, err := b.revision(fd, name)
+		// Validate historical bodies by streaming, retaining only the latest
+		// content for Get/List rather than all intermediate revision bodies.
+		retain := (b == nil || !b.metadataOnly) && (!latestOnly || i == len(names)-1)
+		var read *readBudget = b
+		if b != nil && latestOnly && i != len(names)-1 && (b.window != nil || b.sink != nil || b.matcher != nil) {
+			copy := *b
+			copy.window = nil
+			copy.sink = nil
+			copy.matcher = nil
+			read = &copy
+		}
+		n, err := readRevisionContent(fd, name, read, retain)
+		if b != nil && read != b {
+			b.bytes = read.bytes
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -212,6 +227,22 @@ func (b *readBudget) list(s *Store) ([]Note, error) {
 // partial results. Budgets include all historical revisions validated en route.
 func (s *Store) ListContext(ctx context.Context) ([]Note, error) {
 	return s.read(ctx, "", true, false)
+}
+
+// MetadataContext validates immutable bodies without retaining their content.
+// Relations, project registries and graphs must not allocate whole documents.
+func (s *Store) MetadataContext(ctx context.Context) ([]Note, error) {
+	ctx, cancel := context.WithTimeout(ctx, ReadTimeout)
+	defer cancel()
+	if err := s.lockRead(ctx); err != nil {
+		return nil, err
+	}
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, errClosed
+	}
+	b := readBudget{ctx: ctx, metadataOnly: true}
+	return b.list(s)
 }
 
 func (s *Store) GetContext(ctx context.Context, id string) (Note, error) {

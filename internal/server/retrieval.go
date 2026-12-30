@@ -72,7 +72,7 @@ func lexicalize(ctx context.Context, text string) (lexicalText, error) {
 }
 
 func validRetrievalText(text string, max int, multiline, required bool) bool {
-	if len(text) > max || !utf8.ValidString(text) || (required && strings.TrimSpace(text) == "") {
+	if (max >= 0 && len(text) > max) || !utf8.ValidString(text) || (required && strings.TrimSpace(text) == "") {
 		return false
 	}
 	return !strings.ContainsFunc(text, func(r rune) bool {
@@ -132,6 +132,17 @@ func rankedNotes(ctx context.Context, accessible []memory.Note, query string) ([
 				continue
 			}
 			for i, text := range []string{n.Title, n.Content, n.Source} {
+				if i == 1 && n.ContentMatch != nil {
+					for term := range q.terms {
+						if n.ContentMatch.Terms[term] {
+							score += 2
+						}
+					}
+					if n.ContentMatch.Exact {
+						score += 2
+					}
+					continue
+				}
 				field, err := lexicalize(ctx, text)
 				if err != nil {
 					return nil, err
@@ -221,7 +232,7 @@ func duplicateCandidates(ctx context.Context, accessible []memory.Note, project,
 		return nil, err
 	}
 	if !validRetrievalProject(project) || !validRetrievalText(title, 200, false, true) ||
-		!validRetrievalText(content, 65536, true, false) {
+		!validRetrievalText(content, -1, true, false) {
 		return nil, memory.ErrInvalid
 	}
 	wantedTitle, err := lexicalize(ctx, title)

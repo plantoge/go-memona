@@ -91,8 +91,8 @@ func TestMCPDiscoveredOutputSchemas(t *testing.T) {
 		}
 		schemas[tool.Name] = resolved
 	}
-	if len(schemas) != 12 {
-		t.Fatalf("expected twelve discovered output schemas, got %d", len(schemas))
+	if len(schemas) != 16 {
+		t.Fatalf("expected sixteen discovered output schemas, got %d", len(schemas))
 	}
 	validated := map[string]bool{}
 	// This schema suite deliberately makes more calls than the production
@@ -177,6 +177,14 @@ func TestMCPDiscoveredOutputSchemas(t *testing.T) {
 		check("archive_memory", map[string]any{"id": n.ID, "expected_revision": 2, "operation_id": "schema-operation-001"})
 		check("save_handoff", map[string]any{"project": "demo", "kind": "handoff", "title": "Handoff", "content": "Synthetic checkpoint", "status": "unverified", "source": "", "operation_id": "schema-operation-001"})
 	}
+	upload := check("begin_memory_upload", map[string]any{"project": "demo", "kind": "hub", "title": "Full upload", "content": "", "status": "unverified", "source": "synthetic"})
+	var state memory.UploadState
+	if err := json.Unmarshal([]byte(resultText(t, upload)), &state); err != nil {
+		t.Fatal(err)
+	}
+	check("append_memory_upload", map[string]any{"upload_id": state.UploadID, "offset": 0, "content": "Full fixture body"})
+	check("commit_memory_upload", map[string]any{"upload_id": state.UploadID})
+	check("cancel_memory_upload", map[string]any{"upload_id": state.UploadID})
 	for name := range schemas {
 		if !validated[name] {
 			t.Errorf("%s output schema was not exercised", name)

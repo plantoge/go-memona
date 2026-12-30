@@ -2,13 +2,16 @@
   import { onMount } from 'svelte';
   import { date, shortDate, kindLabels, statusLabel, type Note, type NoteDetail, type ConnectionInput } from '../types';
   import { connectionInput } from '../connections';
-  import NoteEditor from './NoteEditor.svelte';
+  import DocumentEditor from './DocumentEditor.svelte';
+  import MemoryModal from './MemoryModal.svelte';
+  import NoteBody from './NoteBody.svelte';
   import { compareNoteLines, type NoteInput } from '../note-editor';
   import { compareRevisionMetadata } from '../revision-metadata';
   import { relationGroups, constellation } from '../constellation';
   import Icon from './Icon.svelte';
   import Constellation from './Constellation.svelte';
   import { slidingPill } from '../sliding-pill';
+  import { loadFullContent } from '../full-content';
   let { detail, loading, saving, error, contentFirst = false, embedded = false, narrow = false, recent = [], onclose, onretry, onchange, onopen, onsaveconnections, onsavecontent = undefined, onduplicates, onhistory, onrestoreskill }: {
     detail: NoteDetail | null; loading: boolean; saving: boolean; error: string; contentFirst?: boolean;
     embedded?: boolean; narrow?: boolean; recent?: Note[]; onretry?: () => void;
@@ -26,6 +29,23 @@
   let editing = $state(false), summaryFlag = $state(false), related = $state(''), replaces = $state(''), formError = $state('');
   let editorID = $state('');
   let editingContent = $state(false);
+  let editorNote = $state<Note | null>(null), editorDirty = $state(false);
+  let editRequest = 0;
+  let loadingFull = $state(false), fullError = $state('');
+  async function editFullContent() {
+    if (!detail || loadingFull || busy || detail.note.archived || !onsavecontent) return;
+    const snapshot = detail, requestID = ++editRequest;
+    editingContent = true; editorNote = null; editorDirty = false; fullError = '';
+    if (!snapshot.content_truncated) { editorNote = { ...snapshot.note }; return; }
+    loadingFull = true;
+    try {
+      const request=async <T,>(path:string):Promise<T>=>{const response=await fetch(path,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw new Error('Isi lengkap gagal dimuat. Unduh Markdown atau coba lagi.');return response.json();};
+      const content=await loadFullContent(request,`/api/notes/${snapshot.note.id}/content-page`,snapshot.note);
+      if (requestID === editRequest && editingContent && detail === snapshot) editorNote = { ...snapshot.note, content };
+    } catch(e) { if (requestID === editRequest) fullError=e instanceof Error?e.message:'Gagal memuat isi lengkap.'; }
+    finally { if (requestID === editRequest) loadingFull=false; }
+  }
+  function closeEditor() { editRequest++; editingContent = false; editorNote = null; editorDirty = false; loadingFull = false; fullError = ''; }
   const busy = $derived(saving || loading);
   let section = $state<'body' | 'history' | 'relations' | 'management'>('body');
   let relationButton = $state<HTMLButtonElement>();
@@ -38,7 +58,7 @@
   });
   $effect(() => {
     if (detail?.note && editorID !== detail.note.id) {
-      editorID = detail.note.id; editing = false; editingContent = false;
+      editorID = detail.note.id; editing = false; closeEditor();
       section = 'body';
     }
   });
@@ -50,8 +70,9 @@
   });
   async function saveContent(input: NoteInput): Promise<boolean> {
     if (!onsavecontent) return false;
+    if (!editorNote || detail?.note.id !== editorNote.id || detail.note.revision !== editorNote.revision) throw new Error('Revisi berubah. Buka ulang catatan sebelum menyimpan.');
     const saved = await onsavecontent(input);
-    if (saved) editingContent = false;
+    if (saved) closeEditor();
     return saved;
   }
   $effect(() => { if (!embedded && detail && !loading) heading?.focus(); });
@@ -89,28 +110,24 @@
 
 {#snippet metadata(note: Note)}
     <dl class="metadata">
-      {#each Object.entries({ ID: note.id, Proyek: note.project, Jenis: kindLabels[note.kind] || note.kind, [note.kind === 'skill' ? 'Publikasi skill' : 'Verifikasi']: statusLabel(note.status), Pengarsipan: note.archived ? 'Diarsipkan' : 'Tidak diarsipkan', Sumber: note.source, Penulis: note.author, Revisi: note.revision, Dibuat: date(note.created_at), Diperbarui: date(note.updated_at) }) as [label, value]}
+      {#each Object.entries({ ID: note.id, Proyek: note.project, [note.kind === 'skill' ? 'Publikasi skill' : 'Verifikasi']: statusLabel(note.status), Pengarsipan: note.archived ? 'Diarsipkan' : 'Tidak diarsipkan', Sumber: note.source, Penulis: note.author, Revisi: note.revision, Dibuat: date(note.created_at), Diperbarui: date(note.updated_at) }) as [label, value]}
         <div><dt>{label}</dt><dd>{value || '—'}</dd></div>
       {/each}
     </dl>
     {#if note.status === 'verified'}<p class="hint">Terverifikasi berarti sumber dicatat oleh penulis; bukan jaminan pemeriksaan otomatis oleh Memona.</p>{/if}
     <div class="actions">
-      {#if onsavecontent && !note.archived && !editingContent}<button type="button" class="secondary" disabled={busy || editing} onclick={() => { editingContent = true; }}>Edit isi memori</button>{/if}
+      {#if onsavecontent && !note.archived && !editingContent}<button type="button" class="secondary" aria-haspopup="dialog" disabled={busy || editing || loadingFull} onclick={editFullContent}>Modifikasi</button>{/if}
+      <a class="button secondary" href={`/api/notes/${note.id}/download?revision=${note.revision}`} download>Unduh Markdown lengkap</a>
       {#if !note.archived && note.kind === 'skill' && note.status === 'draft'}<button type="button" class="primary" disabled={busy} onclick={() => onchange('publish')}>Terbitkan sebagai skill</button>{/if}
       {#if note.archived}<button type="button" class="secondary" disabled={busy} onclick={() => onchange('restore')}>Pulihkan dari arsip</button>
       {:else}<button type="button" class="danger" disabled={busy} onclick={() => onchange('archive')}>Arsipkan memori</button>{/if}
     </div>
-    {#if editingContent && onsavecontent}
-      {#key note.id}<NoteEditor {note} saving={busy} {onduplicates} onsubmit={saveContent} oncancel={() => { editingContent = false; }} />{/key}
-    {/if}
     {#if note.skill_metadata}<section aria-label="Metadata skill"><h3>Metadata skill</h3><dl class="metadata">{#each Object.entries({ Pemicu: note.skill_metadata.trigger, Versi: note.skill_metadata.version, Kompatibilitas: (note.skill_metadata.compatibility || []).join(', '), 'Bukti pengujian': note.skill_metadata.test_evidence }) as [label, value]}<div><dt>{label}</dt><dd>{value || '—'}</dd></div>{/each}</dl><p class="hint">Pernyataan penulis, bukan pemeriksaan otomatis Memona.</p></section>{/if}
 {/snippet}
 
 {#snippet article(html: string)}
-  <article class="prose" aria-label="Isi memori">
-    <!-- Only Go goldmark's safe-mode Markdown response from our authenticated same-origin API. Never raw note.content. -->
-    {#if html.trim()}{@html html}{:else}<p>Memori ini belum memiliki isi.</p>{/if}
-  </article>
+  {#if detail?.content_truncated}<p class="hint" role="status">Pratinjau bagian awal ({(detail.content_next_offset! / 1024).toLocaleString('id-ID',{maximumFractionDigits:1})} KiB dari {(detail.content_bytes! / 1024).toLocaleString('id-ID',{maximumFractionDigits:1})} KiB). Isi tersimpan utuh; unduh Markdown lengkap. Editor memuat seluruh isi sebelum perubahan agar tidak menyimpan pratinjau sebagai pengganti.</p>{/if}
+  {#if detail}{#key detail.note.id}<NoteBody content={detail.note.content} {html} downloadURL={`/api/notes/${detail.note.id}/download?revision=${detail.note.revision}`} />{/key}{/if}
 {/snippet}
 
 {#snippet relations(note: Note)}
@@ -127,8 +144,8 @@
         <form class="connection-form" onsubmit={save} aria-busy={saving}>
           <p id="relation-help" class="hint">ID catatan dalam proyek {note.project}, dipisahkan baris/koma. Maks. 20 per jenis. Mengosongkan daftar akan menghapus relasi pada revisi baru, bukan menghapus catatan.</p>
           {#if formError}<p id="relation-error" role="alert" class="inline-error" tabindex="-1" bind:this={formErrorBox}>{formError} <a href="#related-ids">Periksa terkait</a> · <a href="#supersedes-ids">Periksa menggantikan</a></p>{/if}
-          <label class="pilihan"><input type="checkbox" class="cek" bind:checked={summaryFlag} disabled={saving || note.kind !== 'knowledge'}> <span>Ringkasan proyek</span></label>
-          <p class="hint">Hanya satu ringkasan nonarsip per proyek; jenis pengetahuan, isi maks. 8000 byte. Ubah isi melalui editor atau MCP. Perubahan metadata skill aktif mengembalikannya ke draf.</p>
+          <label class="pilihan"><input type="checkbox" class="cek" bind:checked={summaryFlag} disabled={saving || !['hub', 'knowledge'].includes(note.kind)}> <span>Ringkasan proyek</span></label>
+          <p class="hint">Hanya satu ikhtisar nonarsip per proyek; jenis hub atau pengetahuan. Anggaran context AI terpisah dari isi lengkap yang disimpan. Perubahan metadata skill aktif mengembalikannya ke draf.</p>
           <label for="related-ids">Terkait dengan (ID)</label><textarea id="related-ids" bind:value={related} disabled={saving} rows="3" aria-describedby={formError ? 'relation-help relation-error' : 'relation-help'} aria-invalid={formError ? true : undefined}></textarea>
           <label for="supersedes-ids">Menggantikan (ID)</label><textarea id="supersedes-ids" bind:value={replaces} disabled={saving} rows="3" aria-describedby={formError ? 'relation-help relation-error' : 'relation-help'} aria-invalid={formError ? true : undefined}></textarea>
           <div class="actions"><button type="submit" class="primary" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan revisi metadata'}</button><button type="button" class="secondary" disabled={saving} onclick={() => { editing = false; }}>Batal</button></div>
@@ -140,7 +157,7 @@
 {#snippet history(current: NoteDetail)}
     {@const note = current.note}
     <details><summary>Bandingkan isi & metadata revisi</summary>
-      <p class="hint">Perbandingan revisi pada halaman yang dimuat, berdasarkan posisi baris. Maksimal 200 baris / 20000 karakter per sisi. Pilih ulang revisi setelah berpindah halaman.</p>
+      <p class="hint">Perbandingan pratinjau revisi pada halaman yang dimuat, berdasarkan posisi baris. Maksimal 200 baris / 20000 karakter per sisi. Unduh setiap revisi untuk pemeriksaan lengkap.</p>
       <div class="revision-selectors">
         <label>Dari revisi <select bind:value={fromRevision}>{#each current.history || [] as revision}<option value={revision.revision}>Revisi {revision.revision}</option>{/each}</select></label>
         <label>Ke revisi <select bind:value={toRevision}>{#each current.history || [] as revision}<option value={revision.revision}>Revisi {revision.revision}</option>{/each}</select></label>
@@ -164,7 +181,7 @@
       {#if onhistory}<div class="actions"><button type="button" class="secondary" disabled={saving} onclick={() => onhistory?.(0)}>Revisi terbaru</button><button type="button" class="secondary" disabled={saving || !current.history_next_before} onclick={() => onhistory?.(current.history_next_before!)}>Revisi lebih lama</button></div><p class="hint">Maksimal 20 revisi per halaman; halaman sebelumnya diganti, bukan dikumpulkan.</p>{/if}
       {#each current.history || [] as revision (revision.revision)}
         {#if onrestoreskill && note.kind === 'skill' && !note.archived && revision.revision !== note.revision}<button type="button" class="secondary" disabled={saving} onclick={() => onrestoreskill?.(revision.revision)}>Salin isi revisi {revision.revision} ke draf baru</button>{/if}
-        <article class="history-item"><h3>Revisi {revision.revision} · {revision.title}</h3><p class="muted">{revision.author} · {date(revision.updated_at)}</p><p class="hint">Status: {statusLabel(revision.status)} · Testing: {revision.is_testing ? 'Ya' : 'Tidak'} · Ringkasan: {revision.is_project_summary ? 'Ya' : 'Tidak'} · Terkait: {(revision.related_to || []).join(', ') || '—'} · Menggantikan: {(revision.supersedes || []).join(', ') || '—'}</p><pre class="history-content">{revision.content || '(Tanpa isi)'}</pre></article>
+         <article class="history-item"><h3>Revisi {revision.revision} · {revision.title}</h3><p class="muted">{revision.author} · {date(revision.updated_at)}</p><p class="hint">Pratinjau awal, bukan seluruh isi revisi. Status: {statusLabel(revision.status)} · Testing: {revision.is_testing ? 'Ya' : 'Tidak'} · Ringkasan: {revision.is_project_summary ? 'Ya' : 'Tidak'} · Terkait: {(revision.related_to || []).join(', ') || '—'} · Menggantikan: {(revision.supersedes || []).join(', ') || '—'}</p><a href={`/api/notes/${note.id}/download?revision=${revision.revision}`} download>Unduh revisi lengkap</a><pre class="history-content">{revision.content || '(Tanpa isi)'}</pre></article>
       {:else}<p class="empty-state">Belum ada riwayat revisi.</p>{/each}
     </div></details>
 {/snippet}
@@ -182,7 +199,7 @@
     </div>{/if}
     {#if detail}
       {@const note = detail.note}
-      <div class="reader-crumb"><Icon name="projects" /> <span>{note.project}</span><span aria-hidden="true">/</span><span>{kindLabels[note.kind] || note.kind}</span></div>
+      <div class="reader-crumb"><Icon name="projects" /> <span>{note.project}</span></div>
     {/if}
     <h2 id="detail-title" tabindex="-1">{detail?.note.title || (loading ? 'Memuat memori…' : 'Detail memori')}</h2>
     {@render headingStatus()}
@@ -191,6 +208,7 @@
       {@const note = detail.note}
       {@const related = constellation(note.connections).nodes[0]?.ref}
       <p class="reader-meta"><span class:verified={note.status === 'verified'}>{#if note.status === 'verified'}<Icon name="verified" />{/if}{statusLabel(note.status)}</span><span>Revisi {note.revision}</span><time datetime={note.updated_at}>{shortDate(note.updated_at)}</time>{#if note.archived}<span>Diarsipkan</span>{/if}</p>
+      <div class="reader-toolbar">
       <div class="reader-sections slider" role="group" aria-label="Bagian memori" use:slidingPill>
         {#each sections as item (item.id)}
           {#if item.id === 'relations'}
@@ -199,6 +217,8 @@
             <button type="button" aria-pressed={section === item.id} aria-controls="reader-content" disabled={saving} onclick={() => { section = item.id; }}>{#if item.id === 'history'}<Icon name={item.icon} />{/if}{item.label}</button>
           {/if}
         {/each}
+      </div>
+      {#if onsavecontent && !note.archived}<button type="button" class="secondary" aria-haspopup="dialog" disabled={busy || editing || loadingFull || editingContent} onclick={editFullContent}>Modifikasi</button>{/if}
       </div>
       <div id="reader-content">
         {#if section === 'body'}
@@ -233,7 +253,21 @@
   </dialog>
 {/if}
 
+{#if editingContent && detail && onsavecontent}
+  <MemoryModal large title="Modifikasi memori" busy={busy} error={fullError || error} isDirty={editorDirty} onclose={closeEditor}>
+    {#snippet children(close)}
+      {#if loadingFull}<p class="editor-load" role="status">Memuat seluruh isi catatan…</p>
+      {:else if editorNote}<DocumentEditor note={editorNote} saving={busy} {onduplicates} ondirty={value => editorDirty = value} onsubmit={saveContent} oncancel={close} />
+      {:else}<div class="editor-load"><button type="button" class="secondary" onclick={editFullContent}>Coba lagi</button></div>{/if}
+    {/snippet}
+  </MemoryModal>
+{/if}
+
 <style>
+  .reader-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block: 20px; }
+  .reader-toolbar .reader-sections { margin: 0; }
+  .reader-toolbar > button { min-height: 44px; }
+  .editor-load { padding: 32px; }
   .revision-selectors { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
   .revision-selectors label { display: grid; gap: .4rem; }
   .revision-comparison { max-height: 32rem; overflow: auto; }
