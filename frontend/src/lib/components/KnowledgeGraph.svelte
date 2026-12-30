@@ -242,11 +242,9 @@
   :global(.ocean-home main>p[role=alert]){position:fixed;top:74px;left:5%;z-index:50;background:#421c25;color:white;padding:12px}
   .knowledge {position:fixed;inset:0;z-index:40;height:100dvh!important;isolation:isolate;--surface:#091f2a;--ink:#e6f1f4;--muted:#afc9d1;--line:#23414b;--accent:#76f5ff;color-scheme:dark;background:#03080d}
   .knowledge .graph-frame {position:absolute;inset:0;height:100%!important;min-height:0!important;border:0;border-radius:0;
-    background:radial-gradient(ellipse 66% 74% at 39% -14%,#64cdcda6,transparent 86%),linear-gradient(180deg,#12677c 0%,#063449 29%,#031929 67%,#010a14 100%)}
-  .graph-frame:before,.graph-frame:after{content:'';position:absolute;inset:0;pointer-events:none}
-  .graph-frame:before{background:repeating-conic-gradient(from 162deg at 40% -48%,transparent 0deg,#80edea11 3deg,transparent 5deg,transparent 9deg,#abfff519 11deg,transparent 15deg);mask-image:linear-gradient(black,transparent 79%)}
-  .graph-frame:after{background:radial-gradient(ellipse 61% 38% at -14% 112%,#020b13 64%,transparent 65%),radial-gradient(ellipse 49% 46% at 109% 111%,#020b13 62%,transparent 63%),radial-gradient(ellipse 94% 30% at 55% 111%,#061827 48%,transparent 50%);opacity:.76;z-index:-1}
-  .graph-frame:before{z-index:-1}
+    background:#021e34}
+  .graph-frame::before{content:'';position:absolute;inset:calc(62px + env(safe-area-inset-top)) 0 0;pointer-events:none;
+    background:url('../ocean-depths.svg') center / 100% 100% no-repeat}
   .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(9px + env(safe-area-inset-top)) clamp(12px,3vw,54px) 9px;background:#03121ca3;backdrop-filter:blur(16px);border-bottom:1px solid #aaffff14}
   .graph-header h2{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:1.25rem;letter-spacing:-.04em}
   h2 :global(svg){color:var(--accent);width:29px;height:29px}
