@@ -4,7 +4,7 @@
   import Notes from './lib/components/Notes.svelte';
   import MemoryRoots from './lib/components/MemoryRoots.svelte';
   import ThreeSpace from './lib/components/ThreeSpace.svelte';
-  let roots = $state(true);
+  let roots = $state(false);
   function toggleRoots() {
     closeDetail(); roots = !roots;
     if (filters.project || filters.kind || filters.query) search('', '', '');
@@ -30,6 +30,7 @@
   import { date, type Note, type NoteDetail as Detail, type APIKey, type Activity, type View, type ConnectionInput } from './lib/types';
   import type { keyInput } from './lib/key-input';
   import { recentRevisions } from './lib/constellation';
+  import OceanDialog from './lib/components/OceanDialog.svelte';
   import OceanMenu from './lib/components/OceanMenu.svelte';
   import { observeScrollChrome } from './lib/scroll-chrome';
   import ThemeControls from './lib/components/ThemeControls.svelte';
@@ -80,7 +81,6 @@
   let contentSaving = $state(false);
   const navLocked = $derived(saving || registrySaving || contentSaving || detailSaving);
   let passwordField = $state<HTMLInputElement>();
-  let main = $state<HTMLElement>();
   let requestID = 0;
   let detailID = 0;
   let filters = $state({ query: '', project: '', kind: '' });
@@ -139,7 +139,7 @@
     const id = ++requestID;
     loading = true; error = ''; status = 'Memuat data…';
     // Never leave previous results presented as current after a failed request.
-    notes = []; keys = []; keyNext = ''; keyUsage = {}; activity = []; storage = null; graph = EMPTY_GRAPH;
+    notes = []; keys = []; keyNext = ''; keyUsage = {}; activity = []; storage = null;
     if (!keyPageCursor) { keyCursors = []; keyCursor = ''; }
     try {
       if (view === 'projects') {
@@ -150,7 +150,9 @@
         const params = new URLSearchParams({ project: graphFilters.project, q: graphFilters.query, archived: String(graphFilters.archived), limit: '500' });
         const result = await api.request<unknown>(`/api/graph?${params}`);
         if (id !== requestID) return;
-        graph = graphData(result); status = `${graph.nodes.length} memori dan ${graph.edges.length} relasi dimuat.${graph.truncated ? ' Hasil dibatasi.' : ''}`;
+        const nextGraph=graphData(result);
+        if(JSON.stringify(nextGraph)!==JSON.stringify(graph))graph=nextGraph;
+        status = `${graph.nodes.length} memori dan ${graph.edges.length} relasi dimuat.${graph.truncated ? ' Hasil dibatasi.' : ''}`;
       } else if (view === 'storage') {
         let report: StorageHealth;
         try { report = await api.request<StorageHealth>('/api/storage-health'); }
@@ -176,6 +178,7 @@
       }
     } catch (e) {
       if (id !== requestID || isStale(e)) return;
+      if(view==='graph')graph=EMPTY_GRAPH;
       showError(e); status = 'Data gagal dimuat. Gunakan Muat ulang data untuk mencoba kembali.';
     } finally { if (id === requestID) loading = false; }
   }
@@ -209,10 +212,7 @@
     if (next !== 'keys') token = '';
     closeDetail(); creating = false;
     view = next; filters = { query: '', project: '', kind: '' };
-    graphFilters = { query: '', project: '', archived: false };
     const loaded = loadView();
-    await tick(); main?.focus();
-    main?.scrollIntoView({ block: 'start' });
     await loaded;
   }
   function search(query: string, project: string, kind: string) {
@@ -411,8 +411,9 @@
 <p class="sr-only" role="status" aria-live="polite">{status}</p>
 {#snippet oceanMenu()}
   <OceanMenu>
+    <button type="button" aria-haspopup="dialog" disabled={navLocked} onclick={()=>switchView('notes')}><Icon name="notes"/>Memori</button>
     {#each otherViews as name}
-      <button type="button" aria-current={view===name?'page':undefined} disabled={navLocked} onclick={()=>switchView(name)}><Icon name={name==='keys'?'key':name}/>{titles[name]}</button>
+      <button type="button" aria-haspopup="dialog" aria-current={view===name?'page':undefined} disabled={navLocked} onclick={()=>switchView(name)}><Icon name={name==='keys'?'key':name}/>{titles[name]}</button>
     {/each}
     <button type="button" disabled={authBusy||navLocked} onclick={logout}><Icon name="logout"/>Keluar</button>
   </OceanMenu>
@@ -434,23 +435,20 @@
 {:else if session === 'checking'}
   <main id="main" class="admin-login login-wrap" tabindex="-1"><p>Memeriksa sesi…</p></main>
 {:else if session === 'in'}
-  <div class="admin-shell" class:ocean-home={view === 'graph'} class:with-roots={roots && view==='notes'}>
-    {#if !(roots && view==='notes') && view!=='graph'}<ThreeSpace />{/if}
-    <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1" bind:this={main!}>
+  <div class="admin-shell ocean-home" class:with-roots={roots && view==='notes'}>
+    <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1">
+      {#if view==='graph' && error}<p role="alert">{error}</p>{/if}
+      <Graph menu={oceanMenu} onrefresh={refresh} data={graph} {projects} loading={loading && view==='graph'} covered={view!=='graph'} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
       {#if view!=='graph'}
+      <OceanDialog title={titles[view]} busy={navLocked} onclose={()=>switchView('graph')}>
         <div class="admin-topbar">
-        <nav class="ocean-links" aria-label="Navigasi utama">
-          <button type="button" disabled={navLocked} onclick={()=>switchView('graph')}><Icon name="mark"/>Ocean<span> View</span></button>
-          <button type="button" disabled={navLocked} aria-current={view==='notes'?'page':undefined} onclick={()=>switchView('notes')}>Memori</button>
-        </nav>
         <div class="admin-top-actions">
           <PwaControls />
           <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" disabled={loading || detailLoading || navLocked} onclick={refresh}><Icon name="refresh" /></button>
           <ThemeControls />
-          {@render oceanMenu()}
         </div>
       </div>
-      {/if}
+
         {#if !roots || view!=='notes'}
       <header class="admin-page-heading" data-reveal="1">
         {#if view==='notes'}<button class="secondary" disabled={navLocked} onclick={toggleRoots}>Memory Roots</button>{/if}
@@ -481,9 +479,6 @@
           </Notes>
         {/key}
         {/if}
-      {:else if view === 'graph'}
-
-        <Graph menu={oceanMenu} onrefresh={refresh} onnotes={()=>switchView('notes')} data={graph} {projects} {loading} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
       {:else if view === 'keys'}
         <Keys {keys} {keyUsage} {loading} {saving} {token} {endpoint} {error} {latestKeyID} projectOptions={projects} oncreate={createKey} onrevoke={revokeKey} ondismiss={() => { token = ''; status = 'Token ditutup dan tidak dapat ditampilkan kembali.'; }} onstatus={message => status = message} />
         <nav aria-label="Halaman kunci API" class="actions"><button type="button" class="secondary" disabled={loading || saving || !!token || !keyCursors.length} onclick={() => changeKeyPage(false)}>Sebelumnya</button><button type="button" class="secondary" disabled={loading || saving || !!token || !keyNext} onclick={() => changeKeyPage(true)}>Berikutnya</button></nav>
@@ -498,6 +493,8 @@
         <section aria-labelledby="activity-heading"><h2 id="activity-heading">Aktivitas</h2><div class="stack" aria-busy={loading}>
           {#if loading}<p class="empty-state">Memuat aktivitas…</p>{:else}{#each activity as entry}<article class="activity-item"><p class="activity-time">{date(entry.time)}</p><h3>{entry.action}</h3><p class="muted">Pelaku: {entry.actor || '—'} · Target: {entry.target || '—'}</p></article>{:else}<p class="empty-state">Belum ada aktivitas yang tercatat.</p>{/each}{/if}
         </div></section>
+      {/if}
+    </OceanDialog>
       {/if}
     </main>
   </div>

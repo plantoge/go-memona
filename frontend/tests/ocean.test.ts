@@ -1,9 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {compile} from 'svelte/compiler';
 import {oceanLayout} from '../src/lib/ocean-layout.ts';
 import {oceanField} from '../src/lib/ocean-field.ts';
 import {oceanParticles} from '../src/lib/ocean-particles.ts';
 import {pixelRatio} from '../src/lib/ocean-lite.ts';
+
+test('admin and workspace expose Memori only through the menu and keep Ocean mounted',()=>{
+  const source=(path:string)=>readFileSync(new URL(`../src/${path}`,import.meta.url),'utf8');
+  for(const app of ['App.svelte','UserApp.svelte']){
+    const text=source(app);
+    assert.match(text,/<OceanMenu>[\s\S]*?switchView\('notes'\)[^\n]*>Memori<\/button>/);
+    assert.match(text,/covered=\{view!=='graph'\}[\s\S]*?<OceanDialog /);
+  }
+  assert.doesNotMatch(source('lib/components/KnowledgeGraph.svelte'),/>Memori<\/button>|onnotes/);
+  assert.equal(compile(source('lib/components/OceanDialog.svelte'),{generate:'client'}).warnings.length,0);
+});
 
 test('light mode caps canvas allocation on phones, desktops and 4K screens',()=>{
   for(const [w,h] of [[375,812],[1920,1080],[3840,2160],[8000,360]]){

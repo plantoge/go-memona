@@ -90,6 +90,6 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   overlay.addEventListener('pointerleave',()=>{hover=-1;requestDraw();},opts);
   document.addEventListener('visibilitychange',playback,opts);motion.addEventListener('change',playback,opts);
   const observer=new ResizeObserver(resize);observer.observe(canvas);playback();
-  return {configure(g:boolean,p:boolean,l:boolean){graph=g;paused=p;labels=l;playback();requestDraw();},zoom,
+  return {configure(g:boolean,p:boolean,l:boolean,covered=false){graph=g;paused=p;labels=l;playback();if(!covered)requestDraw();},zoom,
     reset(){x=y=0;z=1;requestDraw();},dispose(){events.abort();observer.disconnect();cancelAnimationFrame(frame);drift.cancel();}};
 }

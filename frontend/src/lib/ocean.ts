@@ -32,7 +32,10 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     float ring=1.-smoothstep(.0,.05,abs(r-.36));
     gl_FragColor=vec4(light*(.65*ring+exp(-4.*r)+1.4*exp(-60.*r*r))+vec3(.7*exp(-110.*r*r)),1.-smoothstep(.03,.58,r));}`});
   scene.add(new T.Points(geo,mat));
-  const screen=nodes.map(()=>new T.Vector3()), cells=new Map<number,number[]>();
+  const screen=nodes.map(()=>new T.Vector3()), cells=new Map<number,number>();
+  const nextInCell=new Int32Array(nodes.length);
+  const names=nodes.map(n=>n.title.slice(0,42)),widths=new Float32Array(nodes.length);
+  let deadline=0;
   let w=0,h=0,home=1000,ratio=1,quality=1,time=0,last=0,frame=0,slow=0;
   let graph=false,paused=false,labels=false,dirty=true,hover=-1,selected=-1,near=new Set<number>();
   let target:T.Vector3|null=null,distance=0,scroll=0,down:PointerEvent|null=null,timer=0;
@@ -67,7 +70,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
       p.x=(1+p.x)*w/2;p.y=(1-p.y)*h/2;
       if(Math.abs(p.z)>1||p.x<0||p.y<0||p.x>w||p.y>h)continue;
       const key=(p.x>>5)+65536*(p.y>>5);
-      if(!cells.has(key))cells.set(key,[]);cells.get(key)!.push(i);
+      nextInCell[i]=cells.get(key)??-1;cells.set(key,i);
     }
     pos.needsUpdate=weight.needsUpdate=true;renderer.render(scene,camera);
     let count=0;
@@ -85,7 +88,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     function label(i:number,force=false){
       if(i<0||boxes.length>=32)return;
       const p=screen[i];if(Math.abs(p.z)>1||p.x<0||p.x>w||p.y<55||p.y>h)return;
-      const name=nodes[i].title.slice(0,42),width=Math.min(w-16,ctx.measureText(name).width+18);
+      const name=names[i],width=Math.min(w-16,widths[i] ||= ctx.measureText(name).width+18);
       const x=Math.max(8,Math.min(w-width-8,p.x-width/2)),y=p.y<110?p.y+15:p.y-40;
       if(boxes.some(([l,r,b])=>x<r+4&&x+width>l-4&&Math.abs(y-b)<30))return;
       boxes.push([x,x+width,y]);ctx.globalAlpha=force||labels?1:detail;
@@ -96,12 +99,14 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   }
   function loop(now:number){
     frame=requestAnimationFrame(loop);if(document.hidden)return;
-    if(now-last<(compact?40:32))return;
+    if(now+.75<deadline)return;
+    const interval=1000/(quality<1?30:60);
+    deadline=now-deadline>=interval?now+interval:deadline+interval;
     const dt=Math.min(80,now-last);last=now;
     const moving=!paused&&!reduced.matches;
     if(moving){
       time+=dt*.001;
-      slow=dt>65?slow+1:Math.max(0,slow-1);
+      slow=dt>(quality<1?65:29)?slow+1:Math.max(0,slow-1);
       if(slow>30){
         if(quality<=.7){fallback();return;}
         quality=.7;resize();slow=0;
@@ -125,7 +130,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   }
   function hit(e:PointerEvent){
     let best=e.pointerType==='touch'?24:15,index=-1;
-    for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(const i of cells.get((e.offsetX>>5)+x+65536*((e.offsetY>>5)+y))||[]){
+    for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let i=cells.get((e.offsetX>>5)+x+65536*((e.offsetY>>5)+y))??-1;i>=0;i=nextInCell[i]){
       const d=Math.hypot(screen[i].x-e.offsetX,screen[i].y-e.offsetY);if(d<best){best=d;index=i;}
     }return index;
   }
@@ -147,7 +152,11 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   },opts);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){selected=-1;dirty=true;}},opts);
   frame=requestAnimationFrame(loop);
-  return {configure(g:boolean,p:boolean,l:boolean){graph=g;paused=p;labels=l;dirty=true;},reset,
+  return {configure(g:boolean,p:boolean,l:boolean,covered=false){
+      graph=g;paused=p;labels=l;dirty=true;
+      if(covered){cancelAnimationFrame(frame);frame=0;}
+      else if(!frame){last=performance.now();deadline=0;frame=requestAnimationFrame(loop);}
+    },reset,
     zoom(f:number){target=null;pointer.set(0,0);scroll-=Math.log(f);},
     dispose(){clearTimeout(timer);events.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();geo.dispose();mat.dispose();field.dispose();renderer.dispose();}};
 }

@@ -5,7 +5,7 @@
   import WorkspaceCategories from './lib/components/WorkspaceCategories.svelte';
   import MemoryRoots from './lib/components/MemoryRoots.svelte';
   import ThreeSpace from './lib/components/ThreeSpace.svelte';
-  let roots = $state(true);
+  let roots = $state(false);
   async function editRoot(n:Note){
     if(selected?.id!==n.id)await openNote(n);
     if(selected?.id===n.id)await startNote(selected);
@@ -25,6 +25,7 @@
   import PwaControls from './lib/components/PwaControls.svelte';
   import DatePicker from './lib/components/DatePicker.svelte';
   import { observeScrollChrome } from './lib/scroll-chrome';
+  import OceanDialog from './lib/components/OceanDialog.svelte';
   import OceanMenu from './lib/components/OceanMenu.svelte';
   import { createAPI, array, errorMessage, isStale } from './lib/api';
   import { date, kindLabels, statusLabel, type Note, type GraphData } from './lib/types';
@@ -63,7 +64,6 @@
   let error = $state('');
   let message = $state('');
   let loadID = 0;
-  let main = $state<HTMLElement>();
   const viewTitle = $derived(views.find(item => item.id === view)?.label);
   const api = createAPI(() => { clearSession(); message = 'Sesi berakhir. Silakan masuk kembali.'; });
   const workspaces = $derived(personal ? [personal, ...teams] : teams);
@@ -98,7 +98,7 @@
     personal = split.personal; teams = split.teams;
     const ids = [split.personal.id, ...split.teams.map(t => t.id)];
     const next = ids.includes(preferred) ? preferred : split.personal.id;
-    if (next !== workspaceID) graphQuery = '';
+    if (next !== workspaceID) {graphQuery = ''; graph = EMPTY_GRAPH;}
     workspaceID = next;
     await loadView();
   }
@@ -106,7 +106,7 @@
     const id = ++loadID;
     const requestedWorkspace = workspaceID;
     loading = true; error = ''; selected = null; editing = false;
-    notes = []; graph = EMPTY_GRAPH; keys = []; invitations = [];
+    notes = []; keys = []; invitations = [];
     try {
       const cs = array(await api.request<Category[]>(`/api/user/categories?${new URLSearchParams({workspace_id: requestedWorkspace})}`));
       if (id !== loadID || requestedWorkspace !== workspaceID) return;
@@ -124,7 +124,7 @@
         const result = array(await api.request<Invitation[] | null>('/api/user/invitations'));
         if (id === loadID) invitations = result;
       }
-    } catch (e) { if (id === loadID) fail(e); }
+    } catch (e) { if (id === loadID) {if(view==='graph')graph=EMPTY_GRAPH;fail(e);} }
     finally { if (id === loadID) loading = false; }
   }
   function changeWorkspace(event: Event) {
@@ -133,7 +133,7 @@
       (event.currentTarget as HTMLSelectElement).value = workspaceID; return;
     }
     if (token) dismissToken();
-    workspaceID = next;
+    workspaceID = next; graph = EMPTY_GRAPH;
     graphQuery = ''; message = ''; void loadView();
   }
   async function changeCategory(actionName: CategoryAction, id: string, name: string, parentID?: string) {
@@ -164,9 +164,7 @@
     if (token && next !== 'keys' && !confirm('Token baru akan disembunyikan. Sudah menyimpannya dengan aman?')) return;
     if (token && next !== 'keys') dismissToken();
     if (next === view) return;
-    graphQuery = '';
     view = next; message = '';
-    void tick().then(() => { main?.focus(); main?.scrollIntoView({ block: 'start' }); });
     void loadView();
   }
   async function action(task: () => Promise<void>) {
@@ -297,9 +295,10 @@
 <a class="skip-link" href="#main">Lewati ke konten</a>
 {#snippet oceanMenu()}
   <OceanMenu>
+    <button type="button" aria-haspopup="dialog" disabled={busy} onclick={()=>switchView('notes')}><Icon name="notes"/>Memori</button>
     {#if view==='graph'}<label>Ruang kerja<select value={workspaceID} onchange={changeWorkspace} disabled={busy}>{#each workspaces as workspace}<option value={workspace.id}>{workspace.name}</option>{/each}</select></label>{/if}
-    <button type="button" aria-current={view==='keys'?'page':undefined} disabled={busy} onclick={()=>switchView('keys')}><Icon name="key"/>MCP Server</button>
-    <button type="button" aria-current={view==='teams'?'page':undefined} disabled={busy} onclick={()=>switchView('teams')}><Icon name="projects"/>Tim & undangan</button>
+    <button type="button" aria-haspopup="dialog" aria-current={view==='keys'?'page':undefined} disabled={busy} onclick={()=>switchView('keys')}><Icon name="key"/>MCP Server</button>
+    <button type="button" aria-haspopup="dialog" aria-current={view==='teams'?'page':undefined} disabled={busy} onclick={()=>switchView('teams')}><Icon name="projects"/>Tim & undangan</button>
     <button type="button" disabled={busy} onclick={logout}><Icon name="logout"/>Keluar</button>
   </OceanMenu>
 {/snippet}
@@ -320,23 +319,21 @@
       <p class="hint"><a href="/">Masuk sebagai administrator</a></p>
     </section></main>
   {:else}
-    <div class="admin-shell" class:ocean-home={view === 'graph'} class:with-roots={roots && view==='notes' && !editing}>
-      {#if !(roots && view==='notes' && !editing) && view!=='graph'}<ThreeSpace />{/if}
-      <main id="main" class="admin-workspace" tabindex="-1" bind:this={main!}>
-        {#if view!=='graph'}
+    <div class="admin-shell ocean-home" class:with-roots={roots && view==='notes' && !editing}>
+      <main id="main" class="admin-workspace" tabindex="-1">
+        {#if view==='graph' && error}<p role="alert">{error}</p>{/if}
+      {#if view==='graph' && selected}<MemoryModal title="Detail memori" closeLabel="Tutup memori" large onclose={()=>selected=null}>{#snippet children()}{#if selected}<article class="panel note-detail" aria-label="Detail memori"><div class="section-head"><div><p class="note-caption">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p>{@render fullContentNotice(selected)}<pre class="note-body">{selected.content}</pre><button type="button" class="secondary" onclick={() => { view = 'notes'; startNote(selected!); }} disabled={busy}>Sunting di Memori</button></article>{/if}{/snippet}</MemoryModal>{/if}
+          {#key workspaceID}<KnowledgeGraph menu={oceanMenu} data={graph} projects={[]} loading={loading && view==='graph'} covered={view!=='graph'} projectLoading={false} scoped suspended={!!selected} onrefresh={()=>loadView()} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} />{/key}
+      {#if view!=='graph'}
+      <OceanDialog title={viewTitle || 'Memori'} {busy} onclose={()=>{if(!editing || confirm('Tutup editor dan buang perubahan yang belum disimpan?'))switchView('graph');}}>
         <div class="admin-topbar">
-          <nav class="ocean-links" aria-label="Navigasi utama">
-          <button type="button" disabled={busy} onclick={()=>switchView('graph')}><Icon name="mark"/>Ocean<span> View</span></button>
-          <button type="button" disabled={busy} aria-current={view==='notes'?'page':undefined} onclick={()=>switchView('notes')}>Memori</button>
-        </nav>
           <div class="admin-top-actions">
             <PwaControls />
             <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" onclick={() => loadView()} disabled={loading || busy}><Icon name="refresh" /></button>
             <ThemeControls fallback="system" />
-            {@render oceanMenu()}
           </div>
         </div>
-        {/if}
+
         {#if !roots || view!=='notes' || editing}
         <header class="workspace-heading admin-page-heading" data-reveal="1">
           <div><h1>{viewTitle}</h1>{#if user}<p>{user.name || user.email}</p>{/if}</div>
@@ -381,10 +378,6 @@
           <MemorySelection notes={notes.filter(n => !categoryFilter || (n.category || 'hub') === categoryFilter)} {categories} bind:picked {busy} onmove={moveSelected} />
            <ul class="item-list">{#each notes.filter(n => !categoryFilter || (n.category || 'hub') === categoryFilter) as note (note.id)}<li class="memory-list-row" class:memory-picked={picked.includes(note.id)}><label class="pilihan memory-row-check"><input class="cek" type="checkbox" bind:group={picked} value={note.id} disabled={busy} /><span class="sr-only">Pilih {note.title}</span></label><button type="button" class="item-button" onclick={() => openNote(note)}><strong>{note.title}</strong><span>{typesTree.path(note.category || 'hub') || note.category || 'hub'} · {statusLabel(note.status)} · {date(note.updated_at)}</span></button></li>{/each}</ul>
           {/if}
-        {:else if view === 'graph'}
-
-          {#if selected}<MemoryModal title="Detail memori" closeLabel="Tutup memori" large onclose={()=>selected=null}>{#snippet children()}{#if selected}<article class="panel note-detail" aria-label="Detail memori"><div class="section-head"><div><p class="note-caption">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p>{@render fullContentNotice(selected)}<pre class="note-body">{selected.content}</pre><button type="button" class="secondary" onclick={() => { view = 'notes'; startNote(selected!); }} disabled={busy}>Sunting di Memori</button></article>{/if}{/snippet}</MemoryModal>{/if}
-          {#key workspaceID}<KnowledgeGraph menu={oceanMenu} data={graph} projects={[]} {loading} projectLoading={false} scoped suspended={!!selected} onrefresh={()=>loadView()} onnotes={()=>switchView('notes')} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} />{/key}
         {:else if view === 'keys'}
           <p class="lead">Buat kunci untuk menghubungkan MCP ke ruang kerja yang dipilih. Token baru hanya ditampilkan sekali.</p><p class="hint">Endpoint MCP: <code>{window.location.origin}/mcp</code>. Project untuk tool MCP: <code>{current?.project || '—'}</code>. Gunakan project ini saat menyimpan atau mencari memori di ruang kerja terpilih.</p><p class="hint">Batas awal: 100 kunci per akun, termasuk kunci yang dicabut.</p>
           {#if token}<section class="panel token-panel" aria-label="Token kunci baru"><h2>Salin token sekarang</h2><p>Jangan bagikan token ini. Setelah ditutup, token tidak dapat ditampilkan kembali.</p><code>{token}</code><button type="button" class="quiet" onclick={dismissToken}>Saya sudah menyimpan token</button></section>{/if}
@@ -397,7 +390,9 @@
           <h2>Undangan untuk Anda</h2>{#if !loading && invitations.length === 0}<p class="empty">Tidak ada undangan.</p>{/if}
           <ul class="item-list">{#each invitations as invitation (invitation.id)}<li class="item-row"><div><strong>{invitation.workspace_name}</strong><span>{invitation.email}{invitation.status ? ` · ${invitation.status}` : ''}</span></div>{#if !invitation.status || invitation.status === 'pending'}<button type="button" class="button" onclick={() => accept(invitation.id)} disabled={busy}>Terima</button>{/if}</li>{/each}</ul>
         {/if}
-      </main>
+      </OceanDialog>
+      {/if}
+    </main>
     </div>
   {/if}
 </div>

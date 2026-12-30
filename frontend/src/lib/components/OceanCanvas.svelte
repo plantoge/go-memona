@@ -2,7 +2,7 @@
   import {untrack} from 'svelte';
   import type {GraphData} from '../types';
   import {lightOcean} from '../ocean-lite';
-  let {data,three=$bindable(false),graph,labels,paused,onselect}:{data:GraphData;three:boolean;graph:boolean;labels:boolean;paused:boolean;onselect:(id:string)=>void}=$props();
+  let {data,three=$bindable(false),graph,labels,paused,covered,onselect}:{data:GraphData;three:boolean;graph:boolean;labels:boolean;paused:boolean;covered:boolean;onselect:(id:string)=>void}=$props();
   let canvas:HTMLCanvasElement,overlay:HTMLCanvasElement;
   let stage=$state.raw<ReturnType<typeof lightOcean>>(), failed=$state(false);
   $effect(()=>{
@@ -22,7 +22,7 @@
     untrack(()=>void init());
     return ()=>{disposed=true;canvas.removeEventListener('webglcontextlost',lost);current?.dispose();stage=undefined;};
   });
-  $effect(()=>stage?.configure(graph,paused,labels));
+  $effect(()=>stage?.configure(graph,paused||covered,labels,covered));
   export function reset(){stage?.reset();}
   export function zoom(f:number){stage?.zoom(f);}
 </script>

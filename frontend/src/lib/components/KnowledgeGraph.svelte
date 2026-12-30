@@ -6,8 +6,8 @@
   import OceanCanvas from './OceanCanvas.svelte';
   import Icon from './Icon.svelte';
 
-  let { menu, onrefresh, onnotes, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen }: {
-    menu: Snippet; onrefresh:()=>void; onnotes: () => void; data: GraphData; projects: string[]; loading: boolean; projectLoading: boolean; suspended?: boolean; scoped?: boolean;
+  let { menu, covered=false, onrefresh, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen }: {
+    menu: Snippet; covered?:boolean; onrefresh:()=>void; data: GraphData; projects: string[]; loading: boolean; projectLoading: boolean; suspended?: boolean; scoped?: boolean;
     onsearch: (query: string, project: string, archived: boolean) => void; onopen: (id: string) => void;
   } = $props();
   const uid = $props.id();
@@ -47,7 +47,7 @@
     onsearch(query.trim(), scoped ? '' : project, scoped ? false : archived);
   }
   function open(id: string) {
-    if (!id || loading) return;
+    if (!id || loading || covered) return;
     expanded = false;
     searchOpen = false;
     filtersOpen = false;
@@ -101,7 +101,6 @@
     <h2 id={`${uid}-heading`}><Icon name="mark" /><span>memona</span></h2>
     <nav aria-label="Dunia Memona">
       <button aria-current="page" title="Reset Ocean View" onclick={()=>canvas?.reset()}>Ocean<span> View</span></button>
-      <button onclick={onnotes}>Memori</button>
     </nav>
     <form class="toolbar" role="search" aria-label="Cari dan filter graph" onsubmit={event => { event.preventDefault(); search(); }}>
       <div class="search-area" bind:this={searchArea} onfocusout={leaveSearch}>
@@ -167,7 +166,7 @@
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
-      {#if layout.nodes.length}{#key three}<OceanCanvas bind:three bind:this={canvas} data={filtered} graph={false} {labels} paused={paused || suspended || loading} onselect={open} />{/key}{/if}
+      {#if layout.nodes.length}{#key three}<OceanCanvas bind:three bind:this={canvas} data={filtered} graph={false} {covered} {labels} paused={paused || suspended || loading} onselect={open} />{/key}{/if}
       {#if !layout.nodes.length && !loading}<p class="empty" role="status">Belum ada memori yang cocok.</p>{/if}
     </div>
     {#if loading}<div class="loading-state" role="status"><span class="loading-dot"></span>Memuat graph…</div>{/if}
@@ -238,7 +237,7 @@
     .search-results { width:min(300px, calc(100vw - 44px)); max-width:100%; }.filter-popover { max-width:calc(100vw - 24px); }.filter-popover { max-height:calc(100dvh - 190px); }
   }
   :global(.admin-shell.ocean-home){display:block!important;padding:0!important;overflow:hidden;height:100dvh}
-  :global(.ocean-home .admin-topbar),:global(.ocean-home .admin-page-heading),:global(.ocean-home main>p:not([role=alert])){display:none!important}
+  :global(.ocean-home main>.admin-topbar),:global(.ocean-home main>.admin-page-heading),:global(.ocean-home main>p:not([role=alert])){display:none!important}
   :global(.ocean-home main.admin-workspace){padding:0!important;margin:0;min-height:0;height:100dvh;background:#03080d}
   :global(.ocean-home main>p[role=alert]){position:fixed;top:74px;left:5%;z-index:50;background:#421c25;color:white;padding:12px}
   .knowledge {position:fixed;inset:0;z-index:40;height:100dvh!important;isolation:isolate;--surface:#091f2a;--ink:#e6f1f4;--muted:#afc9d1;--line:#23414b;--accent:#76f5ff;color-scheme:dark;background:#03080d}
