@@ -4,6 +4,7 @@
   import Icon from './lib/components/Icon.svelte';
   import WorkspaceCategories from './lib/components/WorkspaceCategories.svelte';
   import MemoryRoots from './lib/components/MemoryRoots.svelte';
+  import PhaserSpace from './lib/components/PhaserSpace.svelte';
   let roots = $state(true);
   async function editRoot(n:Note){
     if(selected?.id!==n.id)await openNote(n);
@@ -305,9 +306,10 @@
     <main id="main" class="center-state" tabindex="-1"><p role="status">Memeriksa sesi…</p></main>
   {:else if session === 'out'}
     <div class="utility-controls"><PwaControls /><ThemeControls fallback="system" /></div>
-    <main id="main" class="login-wrap" tabindex="-1"><section class="login-card" aria-labelledby="login-title" data-reveal>
+    <main id="main" class="login-wrap" tabindex="-1"><PhaserSpace login /><section class="login-card" aria-labelledby="login-title" data-reveal>
       <div class="brand">{@render brandMark()} memona</div>
       <h1 id="login-title">Masuk</h1>
+      <p class="connection">Ruang pribadi dan tim</p>
       {#if error}<p class="inline-error" role="alert">{error}</p>{/if}
       {#if message}<p class="notice" role="status">{message}</p>{/if}
       <a class="user-primary-link primary full" href="/auth/google/start">Masuk dengan Google</a>
@@ -315,14 +317,9 @@
     </section></main>
   {:else}
     <div class="admin-shell" class:with-roots={roots && view==='notes' && !editing}>
-      <aside class="admin-rail" aria-label="Ruang kerja">
-        <div class="brand">{@render brandMark()}<span class="sr-only">Memona</span></div>
-        <nav class="slider" aria-label="Navigasi utama" use:slidingPill>{@render navigation()}</nav>
-        <button type="button" class="rail-logout" aria-label="Keluar" title="Keluar" disabled={busy} onclick={logout}><Icon name="logout" /></button>
-      </aside>
+      {#if !(roots && view==='notes' && !editing) && view!=='graph'}<PhaserSpace />{/if}
       <main id="main" class="admin-workspace" tabindex="-1" bind:this={main!}>
         <div class="admin-topbar">
-          <div class="admin-crumb"><Icon name="projects" /><span>Ruang kerja</span><span aria-hidden="true">/</span><strong>{viewTitle}</strong></div>
           <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>
           <div class="admin-top-actions">
             <PwaControls />

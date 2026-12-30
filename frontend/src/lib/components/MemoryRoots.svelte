@@ -121,7 +121,7 @@
 <div class="roots-view">
   <div class="roots-bar">
     <button class="tree-toggle" aria-label="Kategori dan pencarian" onclick={()=>drawer=drawer==='menu'?'':'menu'}><Icon name="search"/></button>
-    <h1>Memona <span>// Memory Roots</span></h1>
+    <h1>Ruang memori</h1>
     {#if workspace}{@render workspace()}{:else if projects}
       <select aria-label="Proyek" value={project} disabled={busy} onchange={e=>{filter='';query='';page=0;onproject?.(e.currentTarget.value);}}><option value="">Semua proyek</option>{#each projects as p}<option>{p}</option>{/each}</select>
     {/if}

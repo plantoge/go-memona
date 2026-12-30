@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import './style.css';
 import './soft-neon.css';
+import './space.css';
 import { startTheme } from './lib/theme';
 import { startPwa } from './lib/pwa';
 

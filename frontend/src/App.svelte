@@ -3,6 +3,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import Notes from './lib/components/Notes.svelte';
   import MemoryRoots from './lib/components/MemoryRoots.svelte';
+  import PhaserSpace from './lib/components/PhaserSpace.svelte';
   let roots = $state(true);
   function toggleRoots() {
     closeDetail(); roots = !roots;
@@ -432,9 +433,11 @@
 {#if session === 'out'}
   <div class="utility-controls"><PwaControls /><ThemeControls /></div>
   <main id="main" class="login-wrap admin-login" aria-labelledby="login-title" tabindex="-1">
+    <PhaserSpace login />
     <div class="login-card" data-reveal>
       <div class="brand">{@render brandMark()} memona</div>
       <h1 id="login-title">Masuk</h1>
+      <p class="connection">Ruang administrator</p>
       {#if error}<p class="inline-error" role="alert">{error}</p>{/if}
       <form onsubmit={login}><label for="password">Kata sandi administrator</label><input id="password" bind:this={passwordField!} bind:value={password} type="password" autocomplete="current-password" required><button type="submit" class="primary full" disabled={authBusy}>{authBusy ? 'Memverifikasi…' : 'Masuk ke ruang memori'}</button></form>
       <p class="hint">Untuk ruang pribadi atau tim, <a href="/workspace">masuk dengan Google</a>.</p>
@@ -444,18 +447,9 @@
   <main id="main" class="admin-login login-wrap" tabindex="-1"><p>Memeriksa sesi…</p></main>
 {:else if session === 'in'}
   <div class="admin-shell" class:with-roots={roots && view==='notes'}>
-    <aside class="admin-rail" aria-label="Ruang kerja">
-      <div class="brand">{@render brandMark()}<span class="sr-only">Memona</span></div>
-      <nav class="slider" aria-label="Navigasi utama" use:slidingPill>
-        {#each [...mobileViews.map(item => item.name), ...otherViews] as name (name)}
-          <button type="button" class:rail-divider={name === 'keys'} title={titles[name]} aria-current={view === name ? 'page' : undefined} disabled={navLocked} onclick={() => switchView(name)}><Icon name={name === 'keys' ? 'key' : name} /><span class="sr-only">{titles[name]}</span></button>
-        {/each}
-      </nav>
-      <button type="button" class="rail-logout" title="Keluar" disabled={authBusy || navLocked} onclick={logout}><Icon name="logout" /><span class="sr-only">Keluar</span></button>
-    </aside>
+    {#if !(roots && view==='notes') && view!=='graph'}<PhaserSpace />{/if}
     <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1" inert={menuOpen} bind:this={main!}>
       <div class="admin-topbar">
-        <div class="admin-crumb" data-reveal><Icon name="projects" /><span>Ruang kerja</span><span aria-hidden="true">/</span><strong>{view === 'notes' ? 'Memori' : titles[view]}</strong></div>
         <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>
         <div class="admin-top-actions">
           <PwaControls />
