@@ -205,7 +205,7 @@ function paintRoots(layout, focus, selected, ratio) {
   return {canvas,paths,lights,scale};
 }
 
-export function createRoots(Phaser,host,ready,onFrame) {
+export function createRoots(Phaser,host,ready) {
   function flare(color) {
     const image=document.createElement('canvas');
     image.width=image.height=64;
@@ -221,8 +221,6 @@ export function createRoots(Phaser,host,ready,onFrame) {
       this.glows=[];this.routes=[];
       this.elapsed=0;
       this.playing=false;
-      this.speed=1;
-      this.trails=true;
       this.loc=new Phaser.Math.Vector2();
       this.base=this.add.image(0,0,'__WHITE').setOrigin(0);
       this.pulses=this.add.container(0,0);
@@ -248,7 +246,6 @@ export function createRoots(Phaser,host,ready,onFrame) {
       this.textures.addCanvas('fibers',canvas);
       this.base.setTexture('fibers').setDisplaySize(w,h);
       this.pulses.removeAll(true);
-      this.hover=null;
       this.glows=lights.map(({p,tone,size})=>this.light(tone).setPosition(p.x,p.y).setDisplaySize(size*scale,size*scale));
       this.routes=paths.map(({curve,tone,group,note})=>{
         const path=new Phaser.Curves.CubicBezier(curve);
@@ -262,24 +259,22 @@ export function createRoots(Phaser,host,ready,onFrame) {
       if(this.game.loop.started && !this.game.loop.running) this.game.loop.wake();
     }
     update(_,dt) {
-      if(this.playing) this.elapsed=(this.elapsed+Math.min(dt,80)*this.speed/1000)%24;
+      if(this.playing) this.elapsed=(this.elapsed+Math.min(dt,80)/1000)%24;
       const t=this.elapsed;
       this.glows.forEach((light,i)=>light.setAlpha(.13+.07*Math.sin(t*3+i*2)));
       for (const {path,group,note,dots,length,active} of this.routes) {
-        const hover=this.hover && (this.hover===group || this.hover===note || (!note && this.hover.group===group));
         const phase=(t+group.id*.91)%4;
         const index=note ? group.notes.indexOf(note) : 0;
-        const u=hover ? 1-(t%1) : note ? (phase-1.52-index%5*.2)/1.38 : phase/1.58;
+        const u=note ? (phase-1.52-index%5*.2)/1.38 : phase/1.58;
         for(let j=0;j<dots.length;j++) {
-          const p=u+(hover ? 1 : -1)*j*3/length;
+          const p=u-j*3/length;
           const sprite=dots[j];
-          sprite.setVisible((j===0 || this.trails) && p>=0 && p<=1);
+          sprite.setVisible(p>=0 && p<=1);
           if (!sprite.visible) continue;
           path.getPointAt(p,this.loc);
-          sprite.setPosition(this.loc.x,this.loc.y).setAlpha((1-.14*j)*(hover || active ? 1 : .72));
+          sprite.setPosition(this.loc.x,this.loc.y).setAlpha((1-.14*j)*(active ? 1 : .72));
         }
       }
-      onFrame(t);
       if (!this.playing && --this.frames<=0) this.game.loop.sleep();
     }
   }

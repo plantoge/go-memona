@@ -8,9 +8,9 @@ interface Layout {
   roots:Dot[]; shoots:Dot[]; archiveTitle:Point;
 }
 export interface Scene {
-  playing:boolean; elapsed:number; speed:number; trails:boolean;
+  playing:boolean;
   show(layout:Layout,focus:Branch|undefined,selected:Leaf|undefined):void;
   refresh():void;
 }
 export function rootLayout(w:number,h:number,groups:Branch[],selected:Leaf|undefined,stem:number):Layout;
-export function createRoots(phaser:unknown,host:HTMLElement,ready:(scene:Scene)=>void,onFrame:(t:number)=>void):{destroy(remove:boolean):void;loop:{wake():void}};
+export function createRoots(phaser:unknown,host:HTMLElement,ready:(scene:Scene)=>void):{destroy(remove:boolean):void;loop:{wake():void}};
