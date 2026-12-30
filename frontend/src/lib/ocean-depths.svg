@@ -1,25 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none">
   <defs>
     <linearGradient id="water" x2="0" y2="1">
-      <stop stop-color="#03415a"/><stop offset=".38" stop-color="#031f35"/>
-      <stop offset="1" stop-color="#020911"/>
+      <stop stop-color="#061b2b"/><stop offset=".42" stop-color="#04273a"/>
+      <stop offset="1" stop-color="#010c18"/>
     </linearGradient>
-    <radialGradient id="opening" cx=".36" cy="-.12" r=".68">
-      <stop stop-color="#21c7c7" stop-opacity=".67"/>
-      <stop offset="1" stop-color="#0b7798" stop-opacity="0"/>
+    <radialGradient id="opening" cx=".5" cy=".54" r=".5">
+      <stop stop-color="#0b8390" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#07586e" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="rays" x2="0" y2="1">
-      <stop stop-color="#75f4eb" stop-opacity=".13"/>
+      <stop stop-color="#9bffff" stop-opacity=".09"/>
       <stop offset="1" stop-color="#218caf" stop-opacity="0"/>
     </linearGradient>
-    <filter id="diffuse" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="18"/>
-    </filter>
+    <pattern id="plankton-specks" width="127" height="113" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="16" r="1.2" fill="#80F9F4" opacity=".15"/>
+      <circle cx="92" cy="47" r="1" fill="#B8FFFF" opacity=".12"/>
+      <circle cx="38" cy="86" r=".9" fill="#80F9F4" opacity=".1"/>
+      <circle cx="120" cy="99" r=".7" fill="#B8FFFF" opacity=".14"/>
+    </pattern>
   </defs>
   <path fill="url(#water)" d="M0 0H1600V900H0z"/>
   <path fill="url(#opening)" d="M0 0H1600V900H0z"/>
-  <g fill="url(#rays)" filter="url(#diffuse)">
-    <path d="M342-60H391L136 560H0Z M463-60H487L466 450H392Z M514-60H562L753 690H621Z"/>
-    <path d="M595-60H627L997 517H895Z M672-60H770L1550 612H1360Z"/>
+  <path fill="#9bf9ff" opacity=".15" d="M0 0H1600V109C1320 83 1120 134 894 105S320 127 0 89Z"/>
+  <path fill="url(#rays)" d="M100 0H350L608 510H450Z M526 0H696L858 426H752Z M1205 0H1391L1076 465H971Z"/>
+  <path fill="url(#plankton-specks)" d="M0 0H1600V900H0z"/>
+  <g fill="none" stroke="#7DEFF0" stroke-opacity=".08" stroke-width="2">
+    <path d="M-60 240C250 160 420 284 650 228C900 167 1120 220 1660 132"/>
+    <path d="M-60 272C250 192 420 317 650 262C900 201 1120 254 1660 166"/>
+    <path d="M-60 704C250 628 430 752 690 690C970 624 1190 692 1650 594"/>
   </g>
 </svg>

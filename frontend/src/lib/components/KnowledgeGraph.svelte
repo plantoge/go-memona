@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import { animate } from 'motion';
-  import { graphQuality } from '../graph-quality';
   import { kindLabels, type GraphData } from '../types';
   import OceanCanvas from './OceanCanvas.svelte';
   import Icon from './Icon.svelte';
@@ -35,7 +34,6 @@
     edges: data.edges.filter(e => visible.has(e.from) && visible.has(e.to) && (relation === 'all' || e.type === relation)),
   });
   const layout = $derived(filtered);
-  const lightMode = $derived(graphQuality(layout.nodes.length, layout.edges.length).light);
   const term = $derived(query.trim().toLocaleLowerCase());
   // Search the loaded metadata, independently of the bounded visual layout.
   const matches = $derived(term ? filtered.nodes.filter(n => n.title.toLocaleLowerCase().includes(term)).slice(0, 20) : []);
@@ -104,7 +102,7 @@
     </nav>
     <form class="toolbar" role="search" aria-label="Cari dan filter graph" onsubmit={event => { event.preventDefault(); search(); }}>
       <div class="search-area" bind:this={searchArea} onfocusout={leaveSearch}>
-        <button type="button" class="tool-button" aria-label="Cari memori" aria-expanded={expanded} onclick={async()=>{expanded=!expanded;await tick();if(expanded)searchInput?.focus();}}><Icon name="search" /></button>
+        <button type="button" class="tool-button search-toggle" aria-label="Cari memori" aria-expanded={expanded} onclick={async()=>{expanded=!expanded;await tick();if(expanded)searchInput?.focus();}}><Icon name="search" /><span>{query || 'Cari memori'}</span></button>
         {#if expanded}<div class="search-field" use:enter>
           <label class="sr-only" for={`${uid}-search`}>Cari judul catatan</label>
           <input id={`${uid}-search`} type="search" bind:this={searchInput!} bind:value={query} maxlength="2000" autocomplete="off" placeholder="Cari catatan…" aria-describedby={`${uid}-search-hint`} aria-controls={suggestions ? `${uid}-results` : undefined} oninput={() => { searchOpen = true; filtersOpen = false; }} onfocus={() => { searchOpen = true; filtersOpen = false; }} onkeydown={searchKey} />
@@ -135,7 +133,6 @@
           <div class="filter-popover popover" use:enter id={`${uid}-filters`} role="group" aria-labelledby={`${uid}-filter-heading`}>
             <div class="popover-top"><h3 id={`${uid}-filter-heading`}>Pengaturan</h3><button type="button" class="tool-button" aria-label="Tutup filter" title="Tutup filter" onclick={() => closeFilters(true)}><Icon name="close" /></button></div>
 
-      <p class="counts" aria-live="polite"><strong>{layout.nodes.length}</strong> catatan <span aria-hidden="true">·</span> <strong>{layout.edges.length}</strong> relasi{#if lightMode}<span class="quality-badge" title="Kualitas render adaptif; seluruh node tetap ditampilkan">Ringan</span>{/if}</p>
       {#if !scoped}<label class="project-field">
         <span class="sr-only">Proyek</span>
         <select aria-label="Proyek" value={project} onchange={event => { project = event.currentTarget.value; search(); }} disabled={projectLoading}>
@@ -155,6 +152,8 @@
       {@render menu()}
     </form>
   </header>
+
+  <p class="counts" aria-live="polite"><strong>{layout.nodes.length}</strong> memori <span aria-hidden="true">·</span> <strong>{layout.edges.length}</strong> relasi{#if !three}<span class="quality-badge" title="Kanvas 2D">Ringan</span>{/if}</p>
 
   <div class="graph-controls" role="group" aria-label="Kontrol graph">
     <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
@@ -182,7 +181,7 @@
   .graph-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 24px; flex-shrink:0; }
 
   h2 { margin:0; font-size:1.05rem; font-weight:650; line-height:1.5; letter-spacing:-.025em; }
-  .counts { display:flex; align-items:center; gap:5px; margin:0; font-size:.7rem; color:var(--muted); white-space:nowrap; }
+  .counts { position:absolute;z-index:1;bottom:calc(34px + env(safe-area-inset-bottom));left:clamp(16px,3vw,54px);display:flex;align-items:center;gap:5px;margin:0;font-size:.7rem;letter-spacing:.05em;text-transform:uppercase;color:#97c8d1;white-space:nowrap;pointer-events:none; }
   .quality-badge { padding:3px 6px; border:1px solid var(--line); border-radius:5px; color:var(--muted); font-size:.6rem; }
   .counts strong { font-weight:600; color:var(--ink); }.counts > span { margin:0 3px; }
   .toolbar { display:flex; align-items:center; gap:8px; flex:1; max-width:600px; min-width:0; }
@@ -231,14 +230,13 @@
   .control-text { font-size:.72rem; font-weight:650; white-space:nowrap; }
   .graph-controls .tool-button[aria-pressed="true"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .control-divider { width:1px; height:18px; margin:0 3px; background:var(--line); }
-  .legend { position:absolute; left:16px; bottom:30px; display:flex; align-items:center; flex-wrap:wrap; gap:12px; max-width:calc(100% - 230px); color:var(--muted); font-size:.62rem; pointer-events:none; }
+  .legend { position:absolute; left:clamp(16px,3vw,54px); bottom:calc(84px + env(safe-area-inset-bottom)); display:flex; align-items:center; flex-wrap:wrap; gap:12px; max-width:calc(100% - 24px); color:var(--muted); font-size:.7rem; pointer-events:none; }
   .legend span { display:flex; align-items:center; gap:5px; }.legend i { width:14px; border-top:2px solid var(--graph-edge, #568b9d); }.legend .supersedes { border-top:2px solid var(--graph-supersedes, #c88745); }
   @media(max-width:1000px) { .toolbar { max-width:none; flex-basis:100%; }.graph-frame { height:clamp(380px, 65dvh, 820px); min-height:380px; } }
   @media(max-width:520px) {
     .knowledge { gap:10px; }.graph-header { gap:10px; }h2 { font-size:.95rem; }.counts { font-size:.72rem; gap:3px; white-space:normal; }.counts > span { margin:0 1px; }
     .toolbar { gap:8px; flex-wrap:wrap; }.search-area { flex-basis:100%; }.project-field { flex:1; }.project-field select { font-size:.88rem; padding-left:9px; padding-right:22px; }.search-field input { font-size:16px; padding-left:10px; }.search-submit { flex-basis:44px; width:44px; }.filter-toggle { width:44px; }
     .graph-frame { height:clamp(380px, 58dvh, 680px); min-height:380px; border-radius:11px; }
-    .graph-controls { right:50%; transform:translateX(50%); }
     .control-text { display:none; }.graph-controls .refresh-button { width:44px; padding:0; }
     .legend { left:12px; bottom:calc(86px + env(safe-area-inset-bottom)); max-width:calc(100% - 24px); gap:10px; }.cap-notice { left:12px; top:10px; font-size:.7rem; }
     .search-results { width:min(300px, calc(100vw - 44px)); max-width:100%; }.filter-popover { max-width:calc(100vw - 24px); }.filter-popover { max-height:calc(100dvh - 190px); }
@@ -252,16 +250,38 @@
     background:#021e34}
   .graph-frame::before{content:'';position:absolute;inset:0;pointer-events:none;
     background:url('../ocean-depths.svg?no-inline') center / 100% 100% no-repeat}
-  .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(9px + env(safe-area-inset-top)) clamp(12px,3vw,54px) 18px;background:linear-gradient(#02101dec,transparent)}
+  .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(14px + env(safe-area-inset-top)) clamp(12px,3vw,54px) 14px;background:linear-gradient(#02101d88,transparent)}
   .graph-header h2{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:1.25rem;letter-spacing:-.04em}
   h2 :global(svg){color:var(--accent);width:29px;height:29px}
   nav{display:flex;gap:6px}nav button{background:transparent;color:#bed5da;border:0;padding:0 16px;font-size:.9rem;min-height:44px;box-shadow:none;border-radius:12px;transition:background .18s,color .18s}
-  nav button[aria-current],nav button:hover{background:#42e8d41a;color:var(--accent)}
+  nav button[aria-current]{color:var(--accent);font-weight:650;font-size:1rem}nav span{color:#c2dfe3;font-weight:400}nav button:hover{background:#42e8d41a}
   .graph-header .toolbar{justify-self:end;width:auto;gap:2px;flex-wrap:nowrap}.toolbar .search-area{flex:none;width:44px}.toolbar .filter-toggle{background:transparent;border:0}
   .knowledge .search-field,.knowledge .search-results{position:absolute;right:0;left:auto;top:54px;width:min(370px,calc(100vw - 132px));max-width:none;background:var(--surface);color:var(--ink)}.knowledge .search-results{top:106px}
   .knowledge .popover{background:var(--surface)!important}.knowledge .cap-notice,.knowledge .loading-state{top:calc(78px + env(safe-area-inset-top))}
   .knowledge :is(input,select,.search-result,.reset-filters,h3,.check){color:var(--ink);background-color:var(--surface)}
-  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.counts,.project-field{display:flex;margin-bottom:12px}
+  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.project-field{display:flex;margin-bottom:12px}
+  .search-toggle span{display:none}
+  @media(min-width:810px){
+    .graph-header .toolbar{gap:8px}
+    .toolbar .search-area,.toolbar .search-toggle{width:180px}
+    .toolbar .search-toggle{justify-content:start;gap:10px;padding-inline:14px;border-color:#49808a;background:#052837ce;color:#b7d8dd;font-size:.84rem}
+    .search-toggle span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .search-toggle :global(svg){flex:none;color:var(--accent)}
+  }
   .knowledge .empty{pointer-events:none;position:absolute;inset:auto 0 12%;color:var(--ink);text-align:center;background:none}
+  @media(max-width:680px){
+    .graph-controls{right:50%;transform:translateX(50%)}
+    .counts{left:50%;bottom:calc(83px + env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;font-size:.64rem}
+    .knowledge .legend{bottom:calc(118px + env(safe-area-inset-bottom))}
+    .knowledge .empty{bottom:calc(109px + env(safe-area-inset-bottom))}
+  }
+  @media(max-height:480px){
+    .knowledge .graph-controls{bottom:calc(6px + env(safe-area-inset-bottom))}
+    .knowledge .counts{left:16px;bottom:calc(26px + env(safe-area-inset-bottom));transform:none}
+    .knowledge .empty{bottom:calc(63px + env(safe-area-inset-bottom));padding:12px}
+  }
+  @media(max-height:480px) and (max-width:800px){
+    .knowledge .counts{display:none}
+  }
   @media(max-width:680px){nav span,h2 span{display:none}.knowledge .graph-header{gap:0;padding-inline:7px;grid-template-columns:auto 1fr auto}nav{justify-content:center;gap:0}nav button{padding:0 7px;font-size:.8rem}.toolbar .search-area,.toolbar .tool-button{width:40px}.graph-header h2{width:28px}.knowledge .filter-popover{right:-40px}.knowledge :is(.search-field,.search-results){right:-86px;width:calc(100vw - 24px)}}
 </style>

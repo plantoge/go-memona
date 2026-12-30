@@ -3,8 +3,9 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import type {GraphData} from './types';
 import {oceanField} from './ocean-field';
-import {oceanLayout,oceanDistance} from './ocean-layout';
+import {oceanLayout,oceanDistance,oceanHeight,orientOcean} from './ocean-layout';
 import {oceanWater} from './ocean-water';
+import {planktonAtlas,planktonLabels,planktonRadius,planktonSize,planktonStyle,tileSize} from './ocean-plankton';
 
 export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:GraphData,open:(id:string)=>void,fallback:()=>void){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,depth:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
@@ -21,26 +22,46 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const {nodes,edges}=data, base=oceanLayout(data), coords=base.slice();
   const compact=innerWidth<700 || navigator.hardwareConcurrency<=4;
-  const field=oceanField(compact,data,base);scene.add(field.points);
+  let portrait=canvas.clientHeight>canvas.clientWidth*1.25;
+  if(portrait)orientOcean(base,true);
+  let field=oceanField(compact,data,base);scene.add(field.points);
   const ids=new Map(nodes.map((n,i)=>[n.id,i]));
   const links=edges.map(e=>({a:ids.get(e.from)!,b:ids.get(e.to)!,gold:e.type==='supersedes'}));
-  const colors=nodes.map(n=>n.archived?'#6590ac':n.is_project_summary?'#ffda86':n.status==='active'?'#71ffb6':n.kind==='skill'?'#91e1ff':n.kind==='decision'?'#80baff':'#64faff');
+  const styles=nodes.map(planktonStyle);
+  const atlas=new T.CanvasTexture(planktonAtlas());
+  atlas.flipY=false;
   const geo=new T.BufferGeometry(), pos=new T.BufferAttribute(coords,3);
+  // Draw project summaries last so nearby memories do not hide their gold cores.
+  geo.setIndex(nodes.map((_,i)=>i).sort((a,b)=>styles[a].scale-styles[b].scale));
   geo.setAttribute('position',pos);
-  geo.setAttribute('tint',new T.Float32BufferAttribute(colors.flatMap(c=>new T.Color(c).toArray()),3));
+  geo.setAttribute('cell',new T.Float32BufferAttribute(styles.flatMap((s,i)=>[s.index,s.scale,i*2.4]),3));
   const weight=new T.Float32BufferAttribute(nodes.map(()=>1),1); geo.setAttribute('weight',weight);
-  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{size:{value:1}},
-    vertexShader:`attribute vec3 tint; attribute float weight; uniform float size; varying vec3 light;
-    void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
-    gl_PointSize=size*clamp(900./max(1.,-v.z),.8,1.6)*sqrt(weight);light=tint*weight;}`,
-    fragmentShader:`varying vec3 light;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>=1.) discard;
-    float core=1.-smoothstep(.06,.19,r);
-    float halo=exp(-5.8*r)*(1.-smoothstep(.65,1.,r));
-    gl_FragColor=vec4(light*(.85*core+.86*halo)+vec3(.7*core),1.);}`});
-  scene.add(new T.Points(geo,mat));
+  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{
+    size:{value:1},time:{value:0},atlas:{value:atlas},tile:{value:tileSize/atlas.image.width}},
+    vertexShader:`attribute vec3 cell; attribute float weight; uniform float size,time;
+      varying vec2 turn; varying float slot,opacity;
+      void main(){
+        vec4 v=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*v;
+        gl_PointSize=size*cell.y*clamp(900./max(1.,-v.z),.87,1.22)*sqrt(weight);
+        float angle=cell.z+.2*sin(time*.66+cell.z);
+        turn=vec2(cos(angle),sin(angle));slot=cell.x;opacity=min(1.,weight*1.2);
+      }`,
+    fragmentShader:`uniform sampler2D atlas; uniform float tile;
+      varying vec2 turn; varying float slot,opacity;
+      void main(){
+        vec2 p=gl_PointCoord-.5;
+        if(dot(p,p)>.25)discard;
+        vec2 uv=mat2(turn.x,turn.y,-turn.y,turn.x)*p+.5;
+        vec4 pixel=texture2D(atlas,vec2((slot+uv.x)*tile,uv.y));
+        gl_FragColor=vec4(pixel.rgb,pixel.a*opacity);
+      }`});
+  const plankton=new T.Points(geo,mat);plankton.renderOrder=1;scene.add(plankton);
   const screen=nodes.map(()=>new T.Vector3()), cells=new Map<number,number>();
+  const radii=new Float32Array(nodes.length);
+  let hitRange=1;
   const nextInCell=new Int32Array(nodes.length);
-  const names=nodes.map(n=>n.title.slice(0,42)),widths=new Float32Array(nodes.length);
+  const drawLabels=planktonLabels(ctx,nodes);
   let deadline=0;
   let w=0,h=0,home=1000,ratio=1,quality=1,time=0,last=0,frame=0,slow=0;
   let graph=false,paused=false,labels=false,dirty=true,hover=-1,selected=-1,near=new Set<number>();
@@ -49,9 +70,18 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   function reset(){target=new T.Vector3();distance=home;selected=-1;scroll=0;dirty=true;}
   function resize(){
     w=canvas.clientWidth; h=canvas.clientHeight; if(!w||!h)return;
+    if(portrait!==(h>w*1.25)){
+      portrait=!portrait;
+      orientOcean(base,portrait);
+      scene.remove(field.points);field.dispose();
+      field=oceanField(compact,data,base);scene.add(field.points);
+      target=null;scroll=0;controls.target.set(0,0,0);
+      camera.position.set(0,0,home);
+      controls.update();
+    }
     const previous=home;
     camera.aspect=w/h;
-    home=Math.min(4800,oceanDistance(base,camera.aspect,camera.fov));
+    home=Math.min(4800,oceanDistance(base,camera.aspect,camera.fov,oceanHeight(w,h)));
     controls.maxDistance=Math.max(2300,home*1.15);
     camera.updateProjectionMatrix();
     water.uniforms.aspect.value=camera.aspect;
@@ -71,16 +101,23 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     camera.updateMatrixWorld();cells.clear();ctx.clearRect(0,0,w,h);
     const zoom=home/controls.getDistance(),detail=graph?1:T.MathUtils.smoothstep(zoom,1.05,2.25);
     water.uniforms.time.value=time;water.uniforms.detail.value=detail;
+    mat.uniforms.time.value=time;
     camera.getWorldDirection(water.uniforms.direction.value);
     field.uniforms.time.value=time;field.uniforms.strength.value=selected>=0?.04:.42-.36*detail;
-    mat.uniforms.size.value=ratio*(nodes.length>180?21:34)*(1+.28*detail);
+    const size=planktonSize(nodes.length,w,detail);
+    mat.uniforms.size.value=ratio*size;
+    hitRange=1;
     for(let i=0;i<nodes.length;i++){
       coords[i*3]=base[i*3]+4*Math.sin(time*.35+base[i*3]*.01);
       coords[i*3+1]=base[i*3+1]+5*Math.sin(time*.29+i*.72);
-      weight.setX(i,i===hover||i===selected?2.2:selected>=0&&!near.has(i)?.16:(nodes[i].is_project_summary?1.7:1)+.13*Math.sin(time+i));
-      const p=screen[i].fromArray(coords,3*i).project(camera);
+      weight.setX(i,i===hover||i===selected?1.5:selected>=0&&!near.has(i)?.28:1+.07*Math.sin(time+i));
+      const p=screen[i].fromArray(coords,3*i).applyMatrix4(camera.matrixWorldInverse);
+      const perspective=T.MathUtils.clamp(900/Math.max(1,-p.z),.87,1.22);
+      radii[i]=planktonRadius(size*styles[i].scale*perspective*Math.sqrt(weight.getX(i)));
+      p.applyMatrix4(camera.projectionMatrix);
       p.x=(1+p.x)*w/2;p.y=(1-p.y)*h/2;
       if(Math.abs(p.z)>1||p.x<0||p.y<0||p.x>w||p.y>h)continue;
+      hitRange=Math.max(hitRange,Math.ceil(radii[i]/32));
       const key=(p.x>>5)+65536*(p.y>>5);
       nextInCell[i]=cells.get(key)??-1;cells.set(key,i);
     }
@@ -91,23 +128,24 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
       if(Math.abs(x.z)>1||Math.abs(y.z)>1)continue;
       if(!active&&(selected>=0||++count>(compact?70:140)+detail*(compact?160:340)))continue;
       const u=(x.x+y.x)/2+(x.y-y.y)*.14,v=(x.y+y.y)/2+(y.x-x.x)*.14;
-      ctx.globalAlpha=active?.91:.23+.16*detail;ctx.strokeStyle=ctx.fillStyle=gold?'#f4d58d':'#76f5ff';
+      ctx.lineWidth=active||nodes.length<=16?2:1;
+      ctx.globalAlpha=active?.84:.31+.14*detail;ctx.strokeStyle=ctx.fillStyle=gold?'#ffca72':'#76f5ff';
       ctx.beginPath();ctx.moveTo(x.x,x.y);ctx.quadraticCurveTo(u,v,y.x,y.y);ctx.stroke();
       const t=(time*.16+a*.36)%1,s=1-t;
       ctx.fillRect(s*s*x.x+2*t*s*u+t*t*y.x,s*s*x.y+2*t*s*v+t*t*y.y,2,2);
     }
-    ctx.font='500 13px system-ui';const boxes:number[][]=[];
-    function label(i:number,force=false){
-      if(i<0||boxes.length>=32)return;
-      const p=screen[i];if(Math.abs(p.z)>1||p.x<0||p.x>w||p.y<55||p.y>h)return;
-      const name=names[i],width=Math.min(w-16,widths[i] ||= ctx.measureText(name).width+18);
-      const x=Math.max(8,Math.min(w-width-8,p.x-width/2)),y=p.y<110?p.y+15:p.y-40;
-      if(boxes.some(([l,r,b])=>x<r+4&&x+width>l-4&&Math.abs(y-b)<30))return;
-      boxes.push([x,x+width,y]);ctx.globalAlpha=force||labels?1:detail;
-      ctx.fillStyle='#04161fee';ctx.beginPath();ctx.roundRect(x,y,width,25,7);ctx.fill();ctx.fillStyle=force?colors[i]:'#e6f1f4';ctx.fillText(name,x+9,y+17,width-18);
+    // The filaments live above WebGL. Clear their intersections with the
+    // luminous cores in a single path before drawing labels.
+    if(links.length){
+      ctx.globalCompositeOperation='destination-out';ctx.globalAlpha=1;ctx.beginPath();
+      for(let i=0;i<screen.length;i++){
+        const {x,y,z}=screen[i],r=radii[i];
+        if(Math.abs(z)>1||x<0||x>w||y<0||y>h)continue;
+        ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,2*Math.PI);
+      }
+      ctx.fill();ctx.globalCompositeOperation='source-over';
     }
-    label(hover,true);label(selected,true);
-    if(selected>=0)near.forEach(i=>label(i,true));else if(labels||detail>.15)for(let i=0;i<nodes.length;i++)label(i);
+    drawLabels(screen,w,h,size,hover,labels||detail>.25,selected,near);
   }
   function loop(now:number){
     frame=requestAnimationFrame(loop);if(document.hidden)return;
@@ -141,9 +179,11 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     }
   }
   function hit(e:PointerEvent){
-    let best=e.pointerType==='touch'?24:15,index=-1;
-    for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let i=cells.get((e.offsetX>>5)+x+65536*((e.offsetY>>5)+y))??-1;i>=0;i=nextInCell[i]){
-      const d=Math.hypot(screen[i].x-e.offsetX,screen[i].y-e.offsetY);if(d<best){best=d;index=i;}
+    const minimum=e.pointerType==='touch'?24:15;
+    let best=Infinity,index=-1;
+    for(let x=-hitRange;x<=hitRange;x++)for(let y=-hitRange;y<=hitRange;y++)for(let i=cells.get((e.offsetX>>5)+x+65536*((e.offsetY>>5)+y))??-1;i>=0;i=nextInCell[i]){
+      const d=Math.hypot(screen[i].x-e.offsetX,screen[i].y-e.offsetY);
+      if(d<best&&d<=Math.max(minimum,radii[i])){best=d;index=i;}
     }return index;
   }
   const events=new AbortController(),opts={signal:events.signal};
@@ -182,5 +222,5 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
       else if(!frame){last=performance.now();deadline=0;frame=requestAnimationFrame(loop);}
     },reset,
     zoom(f:number){cancelTap();target=null;pointer.set(0,0);scroll=T.MathUtils.clamp(scroll-Math.log(f),-.9,.9);},
-    dispose(){clearTimeout(timer);events.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();geo.dispose();mat.dispose();field.dispose();water.dispose();renderer.dispose();}};
+    dispose(){clearTimeout(timer);events.abort();cancelAnimationFrame(frame);observer.disconnect();controls.dispose();geo.dispose();mat.dispose();atlas.dispose();field.dispose();water.dispose();renderer.dispose();}};
 }

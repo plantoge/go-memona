@@ -24,7 +24,7 @@ export function oceanWater() {
   };
   const geometry = new T.PlaneGeometry(2, 2);
   const material = new T.ShaderMaterial({
-    uniforms, depthTest: false, depthWrite: false,
+    uniforms, transparent:true, depthTest: false, depthWrite: false,
     vertexShader: `varying vec2 screenUV;
       void main() {
         screenUV = uv;
@@ -56,11 +56,10 @@ export function oceanWater() {
         float shafts = (.68 * wide + .32 * narrow);
         float glow = 1. / (1. + 4. * x * x + 9. * y * y);
         float light = glow * (1. - smoothstep(.04, .87, depth));
-        vec3 water = mix(vec3(.008,.029,.062), vec3(.012,.145,.221), (1.-depth)*(1.-depth));
-        water += vec3(.005,.22,.27) * light * (.52 + shafts * shafts * 1.8);
-        water += vec3(.26,.57,.53) * surface * (.12 + .88 * glow);
-        water *= 1. - .24 * detail;
-        gl_FragColor = vec4(water, 1.);
+        // Animate only the light falling across the shared SVG water column.
+        float intensity = light * (.035 + shafts * shafts * .24)
+                        + surface * (.05 + .26 * glow);
+        gl_FragColor = vec4(.25,.88,.94,intensity * (1. - .35 * detail));
       }`
   });
   const mesh = new T.Mesh(geometry, material);

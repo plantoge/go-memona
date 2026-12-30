@@ -1,5 +1,6 @@
-import {oceanLayout} from './ocean-layout.ts';
+import {oceanLayout,oceanScale,orientOcean} from './ocean-layout.ts';
 import {oceanParticles} from './ocean-particles.ts';
+import {planktonAtlas,planktonLabels,planktonRadius,planktonSize,planktonStyle,tileSize} from './ocean-plankton.ts';
 import type {GraphData} from './types';
 
 export function pixelRatio(width:number,height:number,limit=1400000){
@@ -12,16 +13,27 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   if(!sea||!ctx)throw Error('Canvas unavailable');
   const {nodes,edges}=data, positions=oceanLayout(data);
   const ids=new Map(nodes.map((n,i)=>[n.id,i]));
-  const links=edges.map(e=>[ids.get(e.from)!,ids.get(e.to)!]);
-  const points=nodes.map(()=>({x:0,y:0}));
-  const particles=oceanParticles(data,positions,4200);
-  let w=0,h=0,z=1,x=0,y=0,hover=-1,graph=false,labels=false,paused=false,frame=0;
+  const links=edges.map(e=>({a:ids.get(e.from)!,b:ids.get(e.to)!,gold:e.type==='supersedes'}));
+  const styles=nodes.map(planktonStyle),atlas=planktonAtlas(),drawLabels=planktonLabels(ctx,nodes);
+  const points=nodes.map(()=>({x:0,y:0,radius:0}));
+  const order=nodes.map((_,i)=>i).sort((a,b)=>styles[a].scale-styles[b].scale);
+  let portrait=canvas.clientHeight>canvas.clientWidth*1.25;
+  if(portrait)orientOcean(positions,true);
+  let particles=oceanParticles(data,positions,4200);
+  let w=0,h=0,scale=1,z=1,x=0,y=0,hover=-1,graph=false,labels=false,paused=false,frame=0;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const drift=canvas.animate([{transform:'translateY(-1px)'},{transform:'translateY(1px)'}],{duration:16000,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
   function playback(){if(paused||motion.matches||document.hidden)drift.pause();else drift.play();}
   function resize(){
     w=canvas.clientWidth;h=canvas.clientHeight;
     if(!w||!h)return;
+    if(portrait!==(h>w*1.25)){
+      portrait=!portrait;
+      orientOcean(positions,portrait);
+      particles=oceanParticles(data,positions,4200);
+      x=y=0;z=1;
+    }
+    scale=oceanScale(positions,w,h);
     const ratio=pixelRatio(w,h);
     for(const c of [canvas,overlay]){c.width=Math.floor(w*ratio);c.height=Math.floor(h*ratio);}
     sea!.setTransform(ratio,0,0,ratio,0,0);ctx!.setTransform(ratio,0,0,ratio,0,0);
@@ -41,39 +53,44 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   function draw(){
     frame=0;if(!ctx)return;
     ctx.clearRect(0,0,w,h);canvas.style.opacity=graph?'.23':'1';
-    const s=z*Math.min(w/920,h/660);
+    const s=z*scale;
     currents(s);
     points.forEach((p,i)=>{p.x=w/2+x+positions[i*3]*s;p.y=h/2+y-positions[i*3+1]*s;});
-    ctx.strokeStyle='#76f5ff';let count=0;
-    for(const [a,b] of links){
+    let count=0;
+    for(const {a,b,gold} of links){
       const active=a===hover||b===hover;
       if(!active&&++count>(graph||z>=1.35?500:100))continue;
-      const p=points[a],q=points[b];ctx.globalAlpha=active?.9:.25;
-      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+q.x)/2+(p.y-q.y)*.13,(p.y+q.y)/2,q.x,q.y);ctx.stroke();
+      const p=points[a],q=points[b];ctx.globalAlpha=active?.84:.31;
+      ctx.strokeStyle=gold?'#ffca72':'#76f5ff';ctx.lineWidth=active||nodes.length<=16?2:1;
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+q.x)/2+(p.y-q.y)*.14,(p.y+q.y)/2+(q.x-p.x)*.14,q.x,q.y);ctx.stroke();
     }
     ctx.globalAlpha=1;
-    points.forEach(({x,y},i)=>{
-      const n=nodes[i],r=i===hover?8:n.is_project_summary?6:4;
-      const c=n.archived?'#83a5c2':n.is_project_summary?'#ffce76':n.kind==='skill'?'#91e1ff':'#65faff';
-      ctx.fillStyle=c+'26';ctx.beginPath();ctx.arc(x,y,r*2,0,Math.PI*2);ctx.fill();
-      ctx.strokeStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r*.6,0,Math.PI*2);ctx.fill();
+    const size=planktonSize(nodes.length,w,Math.min(1,Math.max(0,z-1)));
+    order.forEach(i=>{
+      const {x,y}=points[i];
+      const d=size*styles[i].scale*(i===hover?1.22:1);
+      points[i].radius=planktonRadius(d);
+      if(x<-d||x>w+d||y<-d||y>h+d)return;
+      ctx.save();ctx.translate(x,y);ctx.rotate(-i*2.4);
+      ctx.drawImage(atlas,styles[i].index*tileSize,0,tileSize,tileSize,-d/2,-d/2,d,d);
+      ctx.restore();
     });
-    ctx.font='13px system-ui';const boxes:number[][]=[];
-    function label(i:number){
-      const p=points[i];if(!ctx||!p||p.x<0||p.x>w||p.y<65||p.y>h||boxes.length>=28)return;
-      const text=nodes[i].title.slice(0,48),width=Math.min(w-12,ctx.measureText(text).width+16);
-      const l=Math.max(6,Math.min(w-width-6,p.x-width/2)),t=p.y<106?p.y+12:p.y-36;
-      if(boxes.some(([a,b,c])=>l<b&&l+width>a&&Math.abs(t-c)<26))return;
-      boxes.push([l,l+width,t]);ctx.fillStyle='#061c29ee';ctx.fillRect(l,t,width,23);ctx.fillStyle='#e6f1f4';ctx.fillText(text,l+8,t+16,width-16);
-    }
-    label(hover);if(graph||labels||z>=1.6)points.forEach((_,i)=>label(i));
+    drawLabels(points,w,h,size,hover,graph||labels||z>=1.6);
   }
   function zoom(f:number,u=w/2,v=h/2){
     const next=Math.min(10,Math.max(.45,z*f));x+=(u-w/2-x)*(1-next/z);y+=(v-h/2-y)*(1-next/z);z=next;requestDraw();
   }
   const events=new AbortController(),opts={signal:events.signal};
   const fingers=new Map<number,PointerEvent>();let start:PointerEvent|undefined;
-  function hit(e:PointerEvent){let best=e.pointerType==='touch'?22:13,index=-1;points.forEach((p,i)=>{const d=Math.hypot(p.x-e.offsetX,p.y-e.offsetY);if(d<best){best=d;index=i;}});return index;}
+  function hit(e:PointerEvent){
+    const minimum=e.pointerType==='touch'?24:15;
+    let best=Infinity,index=-1;
+    points.forEach((p,i)=>{
+      const d=Math.hypot(p.x-e.offsetX,p.y-e.offsetY);
+      if(d<best&&d<=Math.max(minimum,p.radius)){best=d;index=i;}
+    });
+    return index;
+  }
   overlay.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-Math.sign(e.deltaY)*.12),e.offsetX,e.offsetY);},{...opts,passive:false});
   overlay.addEventListener('contextmenu',e=>e.preventDefault(),opts);
   overlay.addEventListener('pointerdown',e=>{overlay.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);start=fingers.size===1&&e.button===0?e:undefined;},opts);

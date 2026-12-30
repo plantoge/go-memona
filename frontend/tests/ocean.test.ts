@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compile} from 'svelte/compiler';
-import {oceanLayout,oceanDistance} from '../src/lib/ocean-layout.ts';
+import {oceanLayout,oceanDistance,oceanHeight,oceanScale,orientOcean} from '../src/lib/ocean-layout.ts';
+import {planktonStyle,planktonSize,planktonLabels} from '../src/lib/ocean-plankton.ts';
 import {oceanField} from '../src/lib/ocean-field.ts';
 import {oceanWater} from '../src/lib/ocean-water.ts';
 import {oceanParticles} from '../src/lib/ocean-particles.ts';
@@ -32,6 +33,45 @@ test('touch controls keep a comfortable zoom range and expose refresh',()=>{
   assert.match(lite,/Math\.min\(10,Math\.max\(\.45/);
   assert.match(graph,/class="tool-button refresh-button"/);
   assert.match(graph,/Muat ulang data Ocean View/);
+});
+
+test('plankton distinguishes project summaries from regular hub notes and archives',()=>{
+  const node={id:'1',project:'Demo',title:'Demo',kind:'hub',archived:false,status:'verified',revision:1,updated_at:''};
+  const summary={...node,is_project_summary:true};
+  assert.ok(planktonStyle(summary).scale>planktonStyle(node).scale);
+  assert.notEqual(planktonStyle(summary).ink,planktonStyle(node).ink);
+  assert.deepEqual(planktonStyle({...summary,archived:true}),planktonStyle({...node,archived:true}));
+  assert.ok(planktonSize(5,960,0)>planktonSize(500,960,0));
+  assert.ok(planktonSize(120,375,1)>planktonSize(120,375,0));
+});
+
+test('labels prioritize hover, limit mobile summaries and skip overlapping or clipped labels',()=>{
+  const nodes=Array.from({length:8},(_,i)=>({id:String(i),project:'Demo',title:`Demo ${i}`,kind:'hub',archived:false,status:'verified',revision:1,updated_at:'',is_project_summary:i<5}));
+  const titles:string[]=[];
+  const ctx={measureText:()=>({width:60}),fillText:(s:string)=>titles.push(s),beginPath(){},roundRect(){},fill(){},stroke(){}} as unknown as CanvasRenderingContext2D;
+  const draw=planktonLabels(ctx,nodes);
+  const points=nodes.map((_,i)=>({x:130,y:100+i*70,z:0}));
+  points[0].z=2;points[1].y=points[7].y;
+  draw(points,375,812,32,7,false);
+  assert.deepEqual(titles,['Demo 7','Demo 2']);
+  titles.length=0;
+  draw(points,375,812,32,-1,true);
+  assert.deepEqual(titles,['Demo 1','Demo 2','Demo 3','Demo 4','Demo 5','Demo 6']);
+});
+
+test('portrait reorientation preserves depth, fits the light canvas and reverses without drift',()=>{
+  const positions=new Float32Array([-430,221,90,430,-221,13]);
+  const initial=positions.slice();
+  orientOcean(positions,true);
+  assert.deepEqual([...positions],[-221,-430,90,221,430,13]);
+  const scale=oceanScale(positions,375,812);
+  assert.ok(scale>0 && scale*221<375*.44 && scale*430<812*.35);
+  const short=oceanScale(positions,320,568);
+  const camera=oceanDistance(positions,320/568,46,oceanHeight(320,568));
+  assert.ok(284+430*short<568-120);
+  assert.ok(284+430*284/((camera-90)*Math.tan(23*Math.PI/180))<568-120);
+  orientOcean(positions,false);
+  assert.deepEqual(positions,initial);
 });
 
 test('admin and workspace expose Memori only through the menu and keep Ocean mounted',()=>{

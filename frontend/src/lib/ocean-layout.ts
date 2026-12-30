@@ -1,12 +1,38 @@
 import type {GraphData} from './types.ts';
 
+// Turn the wide project bands upright on portrait screens. Keep the same
+// node indices and update both the projected nodes and their particle trails.
+export function orientOcean(positions:Float32Array,portrait:boolean){
+  const sign=portrait?1:-1;
+  for(let i=0;i<positions.length;i+=3){
+    const x=positions[i];
+    positions[i]=-sign*positions[i+1];
+    positions[i+1]=sign*x;
+  }
+}
+
+// Leave room for the stacked counter and controls, even on short phones.
+export function oceanHeight(w:number,h:number){
+  const inset = w<=680 && h>480 ? 120 : 78;
+  return Math.max(.35,1-2*inset/h);
+}
+
+export function oceanScale(positions:Float32Array,w:number,h:number){
+  let halfWidth=0,halfHeight=0;
+  for(let i=0;i<positions.length;i+=3){
+    halfWidth=Math.max(halfWidth,Math.abs(positions[i]));
+    halfHeight=Math.max(halfHeight,Math.abs(positions[i+1]));
+  }
+  return Math.min(w*.44/(halfWidth+10),h*Math.min(.7,oceanHeight(w,h))*.5/(halfHeight+10),Math.max(w,h)/760);
+}
+
 // Keep breathing room around the projected bounds, including nearer nodes.
-export function oceanDistance(base:Float32Array,aspect:number,fov:number){
+export function oceanDistance(base:Float32Array,aspect:number,fov:number,heightFraction=.72){
   const slope=Math.tan(fov*Math.PI/360);
   let distance=860;
   for(let i=0;i<base.length;i+=3){
     const width=(Math.abs(base[i])+10)/(.88*aspect);
-    const height=(Math.abs(base[i+1])+10)/.72;
+    const height=(Math.abs(base[i+1])+10)/Math.min(.72,heightFraction);
     distance=Math.max(distance,base[i+2]+Math.max(width,height)/slope);
   }
   return distance;
