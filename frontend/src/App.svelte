@@ -438,7 +438,7 @@
   <div class="admin-shell ocean-home" class:with-roots={roots && view==='notes'}>
     <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1">
       {#if view==='graph' && error}<p role="alert">{error}</p>{/if}
-      <Graph menu={oceanMenu} onrefresh={refresh} data={graph} {projects} loading={loading && view==='graph'} covered={view!=='graph'} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
+      <Graph menu={oceanMenu} onrefresh={refresh} data={graph} {projects} loading={loading && view==='graph'} covered={view!=='graph'} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} onpreview={async id=>(await api.request<Detail>(`/api/notes/${encodeURIComponent(id)}?history=paged`)).note.content} />
       {#if view!=='graph'}
       <OceanDialog title={titles[view]} busy={navLocked} onclose={()=>switchView('graph')}>
         {#snippet actions()}

@@ -15,7 +15,7 @@
   <div class="bar">
     <h1>{title}</h1>
     {@render actions()}
-    <button type="button" aria-label="Tutup dan kembali ke Ocean View" disabled={busy} onclick={onclose}><Icon name="close"/></button>
+    <button type="button" aria-label="Tutup dan kembali ke Memory HUD" disabled={busy} onclick={onclose}><Icon name="close"/></button>
   </div>
   <div class="body">{@render children()}</div>
 </dialog>

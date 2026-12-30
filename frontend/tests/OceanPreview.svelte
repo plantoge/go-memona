@@ -13,4 +13,4 @@
 </script>
 {#snippet menu()}<OceanMenu><button type="button">Memori</button></OceanMenu>{/snippet}
 <KnowledgeGraph {menu} {data} projects={[]} loading={false} projectLoading={false}
-  onsearch={()=>{}} onopen={()=>{}} onrefresh={()=>{}} />
+  onsearch={()=>{}} onopen={()=>{}} onrefresh={()=>{}} onpreview={async id=>`Ini cuplikan Markdown dari data demo untuk memori ${id}.`} />

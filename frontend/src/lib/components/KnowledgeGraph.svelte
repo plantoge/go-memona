@@ -2,16 +2,14 @@
   import { tick, type Snippet } from 'svelte';
   import { animate } from 'motion';
   import { kindLabels, type GraphData } from '../types';
-  import OceanCanvas from './OceanCanvas.svelte';
+  import HudScene from './HudScene.svelte';
   import Icon from './Icon.svelte';
 
-  let { menu, covered=false, onrefresh, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen }: {
+  let { menu, covered=false, onrefresh, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen, onpreview }: {
     menu: Snippet; covered?:boolean; onrefresh:()=>void; data: GraphData; projects: string[]; loading: boolean; projectLoading: boolean; suspended?: boolean; scoped?: boolean;
-    onsearch: (query: string, project: string, archived: boolean) => void; onopen: (id: string) => void;
+    onsearch: (query: string, project: string, archived: boolean) => void; onopen: (id: string) => void; onpreview?: (id:string) => Promise<string>;
   } = $props();
   const uid = $props.id();
-  let three = $state(true);
-  let liquid = $state(true);
   let expanded = $state(false);
   function enter(el:HTMLElement){
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -22,7 +20,10 @@
   let query = $state(''), project = $state(''), archived = $state(false);
   let kind = $state(''), relation = $state('all'), labels = $state(false), paused = $state(false);
   let filtersOpen = $state(false), searchOpen = $state(false);
-  let canvas = $state<OceanCanvas>();
+  let canvas = $state<HudScene>();
+  let selectedID=$state(''), preview=$state(''), previewState=$state<'loading'|'error'|'ready'>('ready');
+  let inspector=$state<HTMLElement>();
+  let returnFocus:HTMLElement|undefined;
   let filterButton: HTMLButtonElement, filterArea: HTMLDivElement;
   let searchInput = $state<HTMLInputElement>(), searchArea: HTMLDivElement;
   let resultsPanel = $state<HTMLDivElement>();
@@ -35,31 +36,47 @@
     edges: data.edges.filter(e => visible.has(e.from) && visible.has(e.to) && (relation === 'all' || e.type === relation)),
   });
   const layout = $derived(filtered);
-  const term = $derived(query.trim().toLocaleLowerCase());
-  // Search the loaded metadata, independently of the bounded visual layout.
-  const matches = $derived(term ? filtered.nodes.filter(n => n.title.toLocaleLowerCase().includes(term)).slice(0, 20) : []);
-  const suggestions = $derived(searchOpen && !!term);
-  const filterCount = $derived(Number(!!kind) + Number(relation !== 'all') + Number(labels) + Number(archived));
-
-  // A server search refreshes the graph data. Once the matching real node is
-  // present, move the camera to that node while preserving its stable ID.
-  $effect(() => {
-    const match = term ? data.nodes.find(node => node.title.toLocaleLowerCase().includes(term)) : undefined;
-    if (match) queueMicrotask(() => canvas?.focus(match.id));
+  const selected = $derived(filtered.nodes.find(n=>n.id===selectedID));
+  const peers = $derived.by(()=>{
+    const ids=new Set(filtered.edges.flatMap(e=>e.from===selectedID?[e.to]:e.to===selectedID?[e.from]:[]));
+    ids.delete(selectedID);
+    return filtered.nodes.filter(n=>ids.has(n.id));
   });
+  const term = $derived(query.trim().toLocaleLowerCase());
+  const matches = $derived((term ? filtered.nodes.filter(n => n.title.toLocaleLowerCase().includes(term)) : filtered.nodes).slice(0, 20));
+  const suggestions = $derived(searchOpen);
+  const filterCount = $derived(Number(!!kind) + Number(relation !== 'all') + Number(labels) + Number(archived));
+  let retry=$state(0), submitted=$state('');
 
+  $effect(()=>{
+    if(covered||!selected||!onpreview)return;
+    const id=selected.id;
+    void retry;
+    let active=true;
+    preview='';previewState='loading';
+    void onpreview(id).then(content=>{if(active){preview=content.trim().slice(0,420);previewState='ready';}}).catch(()=>{if(active)previewState='error';});
+    return ()=>{active=false;};
+  });
+  $effect(()=>{
+    if(!submitted||loading)return;
+    const q=submitted;submitted='';
+    const match=filtered.nodes.find(n=>n.title.toLocaleLowerCase().includes(q));
+    if(match)void tick().then(()=>{if(!covered)void open(match.id);});
+  });
   function search() {
     searchOpen = false;
+    submitted=term;
     onsearch(query.trim(), scoped ? '' : project, scoped ? false : archived);
   }
-  function open(id: string) {
+  async function open(id: string) {
     if (!id || loading || covered) return;
-    canvas?.focus(id);
-    expanded = false;
-    searchOpen = false;
-    filtersOpen = false;
-    onopen(id);
+    if(!selected) returnFocus=document.activeElement instanceof HTMLElement&&!searchArea?.contains(document.activeElement)?document.activeElement:searchArea?.querySelector('button')??undefined;
+    selectedID=id;
+    expanded=false;searchOpen=false;filtersOpen=false;
+    await tick();inspector?.focus();
   }
+  function closeInspector(){selectedID='';returnFocus?.focus();}
+  function reset(){closeInspector();canvas?.reset();}
   async function toggleFilters() {
     searchOpen = false;
     filtersOpen = !filtersOpen;
@@ -70,10 +87,11 @@
     if (restore) filterButton?.focus();
   }
   function key(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || covered || suspended) return;
     if (expanded) { expanded=false; searchOpen=false; }
     else if (filtersOpen) { event.preventDefault(); closeFilters(true); }
     else if (suggestions) { event.preventDefault(); searchOpen = false; searchInput?.focus(); }
+    else if (selected && !covered && !suspended && !event.defaultPrevented) closeInspector();
   }
   function outside(event: PointerEvent) {
     const target = event.target;
@@ -88,7 +106,7 @@
     if (!filterArea?.contains(event.relatedTarget as Node | null)) filtersOpen = false;
   }
   function searchKey(event: KeyboardEvent) {
-    if (event.key === 'ArrowDown' && term) {
+    if (event.key === 'ArrowDown') {
       event.preventDefault();
       searchOpen = true;
       void tick().then(() => resultsPanel?.querySelector<HTMLButtonElement>('button')?.focus());
@@ -107,7 +125,7 @@
   <header class="graph-header" use:enter>
     <h2 id={`${uid}-heading`}><Icon name="mark" /><span>memona</span></h2>
     <nav aria-label="Dunia Memona">
-      <button aria-current="page" title="Reset Ocean View" onclick={()=>canvas?.reset()}>Ocean<span> View</span></button>
+      <button aria-current="page" title="Reset Memory HUD" onclick={reset}>Memory HUD</button>
     </nav>
     <form class="toolbar" role="search" aria-label="Cari dan filter graph" onsubmit={event => { event.preventDefault(); search(); }}>
       <div class="search-area" bind:this={searchArea} onfocusout={leaveSearch}>
@@ -151,8 +169,6 @@
       </label>{/if}
             <label class="filter-field">Jenis catatan<select bind:this={kindInput} bind:value={kind}><option value="">Semua jenis</option>{#each Object.entries(kindLabels) as [value, label]}<option {value}>{label}</option>{/each}</select></label>
             <label class="filter-field">Hubungan<select bind:value={relation}><option value="all">Semua hubungan</option><option value="related_to">Terkait ke</option><option value="supersedes">Menggantikan</option></select></label>
-            <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={three}> <span>Animasi 3D (WebGL)</span></label>
-            <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={liquid} disabled={!three}> <span>Living Memory (cairan)</span></label>
             <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={labels}> <span>Selalu tampilkan label</span></label>
             {#if !scoped}<label class="check pilihan"><input type="checkbox" class="cek" checked={archived} onchange={event => { archived = event.currentTarget.checked; search(); }}> <span>Sertakan arsip</span></label>{/if}
             <button type="button" class="reset-filters" disabled={!filterCount} onclick={resetFilters}>Reset filter</button>
@@ -163,26 +179,40 @@
     </form>
   </header>
 
-  <p class="counts" aria-live="polite"><strong>{layout.nodes.length}</strong> memori <span aria-hidden="true">·</span> <strong>{layout.edges.length}</strong> relasi{#if !three}<span class="quality-badge" title="Kanvas 2D">Ringan</span>{/if}</p>
+  <p class="counts" aria-live="polite"><strong>{layout.nodes.length}</strong> memori <span aria-hidden="true">·</span> <strong>{layout.edges.length}</strong> relasi</p>
 
   <div class="graph-controls" role="group" aria-label="Kontrol graph">
     <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
-    <button type="button" class="tool-button refresh-button" aria-label="Muat ulang data Ocean View" title="Muat ulang data" disabled={loading} onclick={onrefresh}><Icon name="refresh" /><span class="control-text">Muat ulang</span></button>
+    <button type="button" class="tool-button refresh-button" aria-label="Muat ulang data Memory HUD" title="Muat ulang data" disabled={loading} onclick={onrefresh}><Icon name="refresh" /><span class="control-text">Muat ulang</span></button>
     <span class="control-divider" aria-hidden="true"></span>
     <button type="button" class="tool-button" aria-label="Perkecil" title="Perkecil" disabled={loading} onclick={() => canvas?.zoom(.8)}><Icon name="zoom-out" /></button>
     <button type="button" class="tool-button" aria-label="Perbesar" title="Perbesar" disabled={loading} onclick={() => canvas?.zoom(1.25)}><Icon name="zoom-in" /></button>
-    <button type="button" class="tool-button" aria-label="Reset tampilan graph" title="Reset tampilan graph" disabled={loading} onclick={() => canvas?.reset()}><Icon name="fit" /></button>
+    <button type="button" class="tool-button" aria-label="Reset tampilan graph" title="Reset tampilan graph" disabled={loading} onclick={reset}><Icon name="fit" /></button>
   </div>
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
-      {#if layout.nodes.length}{#key `${three}${liquid}`}<OceanCanvas bind:three {liquid} bind:this={canvas} data={filtered} graph={false} {covered} {labels} paused={paused || suspended || loading} onselect={open} />{/key}{/if}
+      {#if layout.nodes.length}<HudScene bind:this={canvas} data={filtered} selected={selected?.id ?? ''} {labels} {paused} inactive={suspended||covered} onselect={open} />{/if}
+      <div class="map-title"><strong>Peta pengetahuan</strong>{#if data.truncated}<span>Maks. 500 node · Persempit pencarian untuk hasil lainnya</span>{/if}</div>
       {#if !layout.nodes.length && !loading}<p class="empty" role="status">Belum ada memori yang cocok.</p>{/if}
+      {#if loading}<div class="loading-state" role="status">Memuat peta…</div>{/if}
     </div>
-    {#if loading}<div class="loading-state" role="status"><span class="loading-dot"></span>Memuat graph…</div>{/if}
-    {#if data.truncated}<p class="cap-notice" role="status">Maks. 500 node · Persempit pencarian untuk hasil lainnya</p>{/if}
-    {#if filtersOpen}<div class="legend" aria-label="Legenda hubungan"><span><i class="related"></i>Terkait</span><span><i class="supersedes"></i>Menggantikan</span></div>{/if}
-
+    {#if selected}
+      <aside class="inspector" bind:this={inspector} tabindex="-1" aria-label="Detail memori">
+        <div class="inspector-head"><span>Detail memori</span><button type="button" class="tool-button" aria-label="Tutup detail memori" onclick={closeInspector}><Icon name="close" /></button></div>
+        <h3>{selected.title}</h3>
+        <p class="meta">{selected.project} · {kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p>
+        {#if onpreview}<div class="excerpt"><h4>Cuplikan Markdown</h4>
+          {#if previewState==='loading'}<p role="status">Memuat catatan…</p>
+          {:else if previewState==='error'}<p role="status">Cuplikan tidak dapat dimuat.</p><button type="button" onclick={()=>retry++}>Coba lagi</button>
+          {:else}<p>{preview || 'Tidak ada isi untuk ditampilkan.'}{preview.length===420?'…':''}</p>{/if}
+        </div>{/if}
+        <button type="button" class="open-note" onclick={()=>onopen(selected!.id)}>Buka catatan</button>
+        <h4>Memori terkait</h4>
+        {#if peers.length}<ul>{#each peers as peer (peer.id)}<li><button type="button" onclick={()=>open(peer.id)}>{peer.title}</button></li>{/each}</ul>
+        {:else}<p class="meta">Tidak ada relasi pada peta ini.</p>{/if}
+      </aside>
+    {/if}
   </div>
 </section>
 
@@ -192,7 +222,6 @@
 
   h2 { margin:0; font-size:1.05rem; font-weight:650; line-height:1.5; letter-spacing:-.025em; }
   .counts { position:absolute;z-index:1;bottom:calc(34px + env(safe-area-inset-bottom));left:clamp(16px,3vw,54px);display:flex;align-items:center;gap:5px;margin:0;font-size:.7rem;letter-spacing:.05em;text-transform:uppercase;color:#97c8d1;white-space:nowrap;pointer-events:none; }
-  .quality-badge { padding:3px 6px; border:1px solid var(--line); border-radius:5px; color:var(--muted); font-size:.6rem; }
   .counts strong { font-weight:600; color:var(--ink); }.counts > span { margin:0 3px; }
   .toolbar { display:flex; align-items:center; gap:8px; flex:1; max-width:600px; min-width:0; }
   .search-area { position:relative; flex:1; min-width:0; }
@@ -231,67 +260,41 @@
   .canvas-wrap { position:absolute; inset:0; }
   .empty { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:10px; padding:28px; text-align:center; color:var(--muted); }
   .loading-state { position:absolute; z-index:2; top:16px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--line); border-radius:8px; color:var(--muted); background:var(--surface); font-size:.72rem; white-space:nowrap; pointer-events:none; }
-  .loading-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
-  .cap-notice { position:absolute; top:12px; left:14px; right:14px; margin:0; color:var(--muted); font-size:.64rem; line-height:1.5; pointer-events:none; }
-  .graph-frame[aria-busy="true"] .cap-notice { top:60px; }
   .graph-controls { position:absolute; right:max(16px,env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); z-index:2; display:flex; align-items:center; gap:8px; padding:6px; border:1px solid var(--line); border-radius:20px; background:color-mix(in srgb,var(--surface) 92%,transparent); box-shadow:0 6px 20px #010a1233; }
   .graph-controls .tool-button { min-width:44px; min-height:44px; border-radius:13px; }
   .graph-controls .refresh-button { display:flex; gap:7px; flex-basis:auto; width:auto; padding-inline:12px; color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--surface)); }
   .control-text { font-size:.72rem; font-weight:650; white-space:nowrap; }
   .graph-controls .tool-button[aria-pressed="true"] { color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
   .control-divider { width:1px; height:18px; margin:0 3px; background:var(--line); }
-  .legend { position:absolute; left:clamp(16px,3vw,54px); bottom:calc(84px + env(safe-area-inset-bottom)); display:flex; align-items:center; flex-wrap:wrap; gap:12px; max-width:calc(100% - 24px); color:var(--muted); font-size:.7rem; pointer-events:none; }
-  .legend span { display:flex; align-items:center; gap:5px; }.legend i { width:14px; border-top:2px solid var(--graph-edge, #568b9d); }.legend .supersedes { border-top:2px solid var(--graph-supersedes, #c88745); }
   @media(max-width:1000px) { .toolbar { max-width:none; flex-basis:100%; }.graph-frame { height:clamp(380px, 65dvh, 820px); min-height:380px; } }
   @media(max-width:520px) {
     .knowledge { gap:10px; }.graph-header { gap:10px; }h2 { font-size:.95rem; }.counts { font-size:.72rem; gap:3px; white-space:normal; }.counts > span { margin:0 1px; }
     .toolbar { gap:8px; flex-wrap:wrap; }.search-area { flex-basis:100%; }.project-field { flex:1; }.project-field select { font-size:.88rem; padding-left:9px; padding-right:22px; }.search-field input { font-size:16px; padding-left:10px; }.search-submit { flex-basis:44px; width:44px; }.filter-toggle { width:44px; }
     .graph-frame { height:clamp(380px, 58dvh, 680px); min-height:380px; border-radius:11px; }
     .control-text { display:none; }.graph-controls .refresh-button { width:44px; padding:0; }
-    .legend { left:12px; bottom:calc(86px + env(safe-area-inset-bottom)); max-width:calc(100% - 24px); gap:10px; }.cap-notice { left:12px; top:10px; font-size:.7rem; }
     .search-results { width:min(300px, calc(100vw - 44px)); max-width:100%; }.filter-popover { max-width:calc(100vw - 24px); }.filter-popover { max-height:calc(100dvh - 190px); }
   }
   :global(.admin-shell.ocean-home){display:block!important;padding:0!important;overflow:hidden;height:100dvh}
   :global(.ocean-home main>.admin-topbar),:global(.ocean-home main>.admin-page-heading),:global(.ocean-home main>p:not([role=alert])){display:none!important}
   :global(.ocean-home main.admin-workspace){padding:0!important;margin:0;min-height:0;height:100dvh;background:#03080d}
   :global(.ocean-home main>p[role=alert]){position:fixed;top:74px;left:5%;z-index:50;background:#421c25;color:white;padding:12px}
-  .knowledge {position:fixed;inset:0;z-index:40;height:100dvh!important;isolation:isolate;--surface:#091f2a;--ink:#e6f1f4;--muted:#afc9d1;--line:#23414b;--accent:#76f5ff;color-scheme:dark;background:#03080d}
-  .knowledge .graph-frame {position:absolute;inset:0;height:100%!important;min-height:0!important;border:0;border-radius:0;
-    background:#021e34}
-  .graph-frame::before{content:'';position:absolute;inset:0;pointer-events:none;
-    background:url('../ocean-depths.svg?no-inline') center / 100% 100% no-repeat}
-  .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(14px + env(safe-area-inset-top)) clamp(12px,3vw,54px) 14px;background:linear-gradient(#02101d88,transparent)}
-  .graph-header h2{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:1.25rem;letter-spacing:-.04em}
-  h2 :global(svg){color:var(--accent);width:29px;height:29px}
-  nav{display:flex;gap:6px}nav button{background:transparent;color:#bed5da;border:0;padding:0 16px;font-size:.9rem;min-height:44px;box-shadow:none;border-radius:12px;transition:background .18s,color .18s}
-  nav button[aria-current]{color:var(--accent);font-weight:650;font-size:1rem}nav span{color:#c2dfe3;font-weight:400}nav button:hover{background:#42e8d41a}
-  .graph-header .toolbar{justify-self:end;width:auto;gap:2px;flex-wrap:nowrap}.toolbar .search-area{flex:none;width:44px}.toolbar .filter-toggle{background:transparent;border:0}
-  .knowledge .search-field,.knowledge .search-results{position:absolute;right:0;left:auto;top:54px;width:min(370px,calc(100vw - 132px));max-width:none;background:var(--surface);color:var(--ink)}.knowledge .search-results{top:106px}
-  .knowledge .popover{background:var(--surface)!important}.knowledge .cap-notice,.knowledge .loading-state{top:calc(78px + env(safe-area-inset-top))}
+  .knowledge {position:fixed;inset:0;z-index:40;isolation:isolate;--surface:#0b1821;--ink:#e7f5fa;--muted:#a2bdca;--line:#294756;--accent:#86e5f2;color-scheme:dark;background:#070e16;gap:0}
+  .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(10px + env(safe-area-inset-top)) clamp(12px,3vw,38px) 10px;border-bottom:1px solid var(--line);background:#0b1821}
+  .graph-header h2{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:1.25rem}.graph-header h2 :global(svg){color:var(--accent);width:26px;height:26px}
+  nav button{min-height:44px;background:none;border:0;color:var(--accent);font:600 .8rem monospace;letter-spacing:.12em;text-transform:uppercase;box-shadow:none}
+  .graph-header .toolbar{justify-self:end;width:auto;gap:4px;flex-wrap:nowrap}.toolbar .search-area{flex:none;width:44px}.search-toggle span{display:none}
+  .knowledge .search-field,.knowledge .search-results{position:absolute;right:0;left:auto;top:54px;width:min(370px,calc(100vw - 132px));max-width:none;color:var(--ink)}.knowledge .search-results{top:106px}
   .knowledge :is(input,select,.search-result,.reset-filters,h3,.check){color:var(--ink);background-color:var(--surface)}
-  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.project-field{display:flex;margin-bottom:12px}
-  .search-toggle span{display:none}
-  @media(min-width:810px){
-    .graph-header .toolbar{gap:8px}
-    .toolbar .search-area,.toolbar .search-toggle{width:180px}
-    .toolbar .search-toggle{justify-content:start;gap:10px;padding-inline:14px;border-color:#49808a;background:#052837ce;color:#b7d8dd;font-size:.84rem}
-    .search-toggle span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .search-toggle :global(svg){flex:none;color:var(--accent)}
-  }
-  .knowledge .empty{pointer-events:none;position:absolute;inset:auto 0 12%;color:var(--ink);text-align:center;background:none}
-  @media(max-width:680px){
-    .graph-controls{right:50%;transform:translateX(50%)}
-    .counts{left:50%;bottom:calc(83px + env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;font-size:.64rem}
-    .knowledge .legend{bottom:calc(118px + env(safe-area-inset-bottom))}
-    .knowledge .empty{bottom:calc(109px + env(safe-area-inset-bottom))}
-  }
-  @media(max-height:480px){
-    .knowledge .graph-controls{bottom:calc(6px + env(safe-area-inset-bottom))}
-    .knowledge .counts{left:16px;bottom:calc(26px + env(safe-area-inset-bottom));transform:none}
-    .knowledge .empty{bottom:calc(63px + env(safe-area-inset-bottom));padding:12px}
-  }
-  @media(max-height:480px) and (max-width:800px){
-    .knowledge .counts{display:none}
-  }
-  @media(max-width:680px){nav span,h2 span{display:none}.knowledge .graph-header{gap:0;padding-inline:7px;grid-template-columns:auto 1fr auto}nav{justify-content:center;gap:0}nav button{padding:0 7px;font-size:.8rem}.toolbar .search-area,.toolbar .tool-button{width:40px}.graph-header h2{width:28px}.knowledge .filter-popover{right:-40px}.knowledge :is(.search-field,.search-results){right:-86px;width:calc(100vw - 24px)}}
+  .project-field{display:flex;margin-bottom:12px}
+  .knowledge .graph-frame{display:flex;flex:1 1 0;min-height:0;height:auto;border:0;border-radius:0;margin-bottom:calc(61px + env(safe-area-inset-bottom))}
+  .knowledge .canvas-wrap{position:relative;flex:1 1 0;min-width:0;background:linear-gradient(#86c5d810 1px,transparent 1px),linear-gradient(90deg,#86c5d810 1px,transparent 1px),radial-gradient(ellipse at center,#103442,#091923 58%,#070e16);background-size:32px 32px,32px 32px,auto}
+  .map-title{position:absolute;top:20px;left:clamp(14px,3vw,38px);display:grid;gap:6px;pointer-events:none;color:var(--muted);font-size:.75rem}.map-title strong,.inspector-head span{font:600 .75rem monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
+  .empty{pointer-events:none}
+  .inspector{flex:0 0 clamp(260px,27vw,380px);min-width:0;padding:16px 22px 24px;border-left:1px solid var(--line);background:var(--surface);overflow:auto;overflow-wrap:anywhere;color:var(--ink)}
+  .inspector:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .inspector h3{font-size:1.36rem;line-height:1.24;margin:12px 0 8px}.inspector h4{font-size:.9rem;margin:16px 0 4px}.meta,.excerpt p{color:var(--muted);font-size:.82rem;line-height:1.55}.excerpt{border-block:1px solid var(--line);margin-top:20px;padding-bottom:8px}.excerpt p{white-space:pre-wrap}
+  .inspector ul{list-style:none;padding:0;margin:0}.inspector li button{display:block;text-align:left;color:var(--accent);background:none;border:0;min-height:44px;padding:6px 0;box-shadow:none}.open-note{width:100%;min-height:44px;margin-top:16px;color:var(--ink);background:#122d37;border:1px solid #467987}
+  .knowledge .graph-controls{bottom:env(safe-area-inset-bottom);right:clamp(8px,3vw,38px);border:0;background:none;box-shadow:none;gap:2px}.knowledge .counts{bottom:calc(22px + env(safe-area-inset-bottom))}
+  @media(min-width:810px){.toolbar .search-area,.toolbar .search-toggle{width:164px}.search-toggle span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.toolbar .search-toggle{gap:8px;padding-inline:10px;background:var(--surface);border-color:#467987}}
+  @media(max-width:650px){.knowledge .graph-header{grid-template-columns:auto 1fr auto;gap:2px;padding-inline:8px}.graph-header h2 span{display:none}nav{text-align:center}.knowledge :is(.search-field,.search-results){right:-88px;width:calc(100vw - 24px)}.filter-popover{right:-44px}.knowledge .graph-frame{flex-direction:column;margin-bottom:calc(82px + env(safe-area-inset-bottom))}.inspector{flex:0 1 auto;max-height:46%;border-left:0;border-top:1px solid var(--line);padding:4px 14px 14px}.inspector h3{font-size:1.14rem}.knowledge .graph-controls{right:50%;transform:translateX(50%)}.knowledge .counts{left:50%;transform:translateX(-50%);bottom:calc(60px + env(safe-area-inset-bottom));white-space:nowrap}.control-text{display:none}.graph-controls .refresh-button{width:44px;padding:0}}
 </style>

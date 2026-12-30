@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc">
+  <title id="title">Memona — Memory HUD</title>
+  <desc id="desc">Mockup animasi hologram catatan dengan node terpilih berwarna amber dan panel detail. Data demo.</desc>
+  <defs>
+    <radialGradient id="space" cx="39%" cy="49%" r="65%"><stop stop-color="#103442"/><stop offset=".55" stop-color="#091923"/><stop offset="1" stop-color="#070e16"/></radialGradient>
+    <linearGradient id="line"><stop stop-color="#ffc783"/><stop offset="1" stop-color="#56cde8"/></linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#86c5d8" stroke-opacity=".07"/></pattern>
+    <radialGradient id="beam"><stop stop-color="#8af2ff" stop-opacity=".48"/><stop offset="1" stop-color="#8af2ff" stop-opacity="0"/></radialGradient>
+    <style>
+      text{font-family:system-ui,sans-serif;fill:#e7f5fa} .mono{font-family:monospace;letter-spacing:2px}.muted{fill:#a2bdca}.cyan{fill:#86e5f2}.amber{fill:#ffc783}.caption{font-size:13px}.beam{transform-origin:450px 380px;animation:scan 10s linear infinite}.pulse{transform-origin:450px 380px;animation:pulse 3s ease-out infinite}.orbit{transform-origin:center;transform-box:fill-box;animation:scan 35s linear infinite}@keyframes scan{to{transform:rotate(360deg)}}@keyframes pulse{0%{transform:scale(.72);opacity:.8}90%,100%{transform:scale(1.7);opacity:0}}@media(prefers-reduced-motion:reduce){.beam,.pulse,.orbit{animation:none}.pulse{opacity:.3}}
+    </style>
+  </defs>
+  <rect width="1280" height="760" fill="url(#space)"/>
+  <path d="M0 76H938V690H0Z" fill="url(#grid)"/>
+  <path d="M0 76H1280M0 690H1280M938 76V690" stroke="#294756"/>
+  <text x="38" y="47" font-size="25" font-weight="700">memona</text>
+  <text x="640" y="44" class="mono cyan" font-size="15" text-anchor="middle">MEMORY HUD</text>
+  <rect x="1012" y="19" width="233" height="39" rx="8" fill="#0c1b25" stroke="#466f82"/>
+  <circle cx="1035" cy="37" r="6" fill="none" stroke="#86e5f2"/><path d="m1040 42 5 5" stroke="#86e5f2"/>
+  <text x="1056" y="44" font-size="14">Cari memori</text>
+  <text x="38" y="123" class="mono cyan caption">PETA PENGETAHUAN</text>
+  <text x="38" y="147" class="muted caption">Data demo · 5 memori · 4 relasi</text>
+  <g transform="translate(0 150) scale(1 .6)" fill="none" stroke="#6bd4e6">
+    <circle cx="450" cy="380" r="244" opacity=".38"/><circle cx="450" cy="380" r="215" opacity=".22"/><circle cx="450" cy="380" r="179" stroke-dasharray="3 12" opacity=".45"/>
+    <circle class="orbit" cx="450" cy="380" r="257" stroke-width="3" stroke-dasharray="100 45 6 150 80 50" opacity=".45"/>
+    <path class="beam" d="M450 380L687 320A244 244 0 0 1 693 397Z" fill="url(#beam)" stroke="none"/>
+  </g>
+  <g stroke="url(#line)" fill="none" stroke-width="1.8" opacity=".74">
+    <path d="M450 380Q380 281 280 241M450 380Q516 273 672 244M450 380Q589 463 744 423M450 380Q386 482 280 504"/>
+  </g>
+  <g fill="#0c2634" stroke="#9feeff" stroke-width="1.5">
+    <path d="m280 230 10 11-10 11-10-11z"/><path d="m672 231 12 13-12 13-12-13z"/><path d="m744 411 11 12-11 12-11-12z"/><path d="m280 493 10 11-10 11-10-11z"/>
+  </g>
+  <g class="caption"><text x="253" y="214">API graf</text><text x="626" y="217">Relasi memori</text><text x="769" y="428">Workspace</text><text x="215" y="535">Penyimpanan Markdown</text></g>
+  <circle class="pulse" cx="450" cy="380" r="51" fill="none" stroke="#ffc783" stroke-width="1.4"/>
+  <circle cx="450" cy="380" r="42" fill="#15232c" fill-opacity=".72" stroke="#f0a963" stroke-dasharray="4 7"/>
+  <path d="m450 347 26 17v31l-26 17-26-17v-31z" fill="#473231" stroke="#ffc783" stroke-width="2"/>
+  <path d="m450 347 15 34-15 31-14-31zM424 364l41 17 11-17m-52 31 41-14 11 14" fill="none" stroke="#ffc783" opacity=".7"/>
+  <circle cx="450" cy="380" r="4" fill="#fff0d0"/>
+  <text x="450" y="456" class="amber" text-anchor="middle" font-size="18" font-weight="600">Arsitektur Memona</text>
+  <rect x="939" y="77" width="341" height="612" fill="#0b1821"/>
+  <text x="971" y="124" class="mono cyan caption">DETAIL MEMORI</text>
+  <text x="971" y="178" font-weight="650" font-size="27">Arsitektur Memona</text>
+  <text x="971" y="208" class="muted" font-size="14">Proyek · Memona</text>
+  <path d="M971 237h277M971 359h277" stroke="#294756"/>
+  <text x="971" y="272" font-size="15" font-weight="600">Ringkasan</text>
+  <text x="971" y="300" font-size="14" class="muted"><tspan x="971">Catatan tentang penyimpanan Markdown</tspan><tspan x="971" dy="23">dan relasi antarcatatan.</tspan></text>
+  <text x="971" y="395" font-size="15" font-weight="600">Memori terkait</text>
+  <g font-size="14" class="cyan"><text x="971" y="429">API graf</text><text x="971" y="461">Relasi memori</text><text x="971" y="493">Workspace</text><text x="971" y="525">Penyimpanan Markdown</text></g>
+  <rect x="971" y="578" width="277" height="44" rx="8" fill="#122d37" stroke="#467987"/>
+  <text x="1110" y="605" text-anchor="middle" font-size="14">Buka catatan</text>
+  <text x="38" y="730" class="muted caption">MOCKUP · Bukan tampilan produksi</text>
+  <g font-size="14" text-anchor="middle"><text x="715" y="730">Jeda</text><text x="793" y="730">Zoom</text><text x="872" y="730">Reset</text></g>
+</svg>

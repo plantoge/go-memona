@@ -32,7 +32,7 @@
   import { keyIsActive, keyStatus, visibleKeys } from './lib/key-list';
   import { splitWorkspaces, notePath, expiryValue, type Workspace, type Invitation, type UserKey } from './user-contract';
   type View = 'notes' | 'graph' | 'keys' | 'teams';
-  const views = [{ id: 'notes', label: 'Memori', short: 'Memori', icon: 'notes' }, { id: 'graph', label: 'Ocean View', short: 'Ocean', icon: 'graph' }, { id: 'keys', label: 'Kunci MCP', short: 'Kunci MCP', icon: 'key' }, { id: 'teams', label: 'Tim & undangan', short: 'Tim', icon: 'projects' }] as const;
+  const views = [{ id: 'notes', label: 'Memori', short: 'Memori', icon: 'notes' }, { id: 'graph', label: 'Memory HUD', short: 'HUD', icon: 'graph' }, { id: 'keys', label: 'Kunci MCP', short: 'Kunci MCP', icon: 'key' }, { id: 'teams', label: 'Tim & undangan', short: 'Tim', icon: 'projects' }] as const;
   type NoteInput = { workspace_id: string; kind: string; title: string; content: string; status: string; source: string };
   const blankNote = (): NoteInput => ({ workspace_id: '', kind: 'hub', title: '', content: '', status: 'unverified', source: '' });
 
@@ -323,7 +323,7 @@
       <main id="main" class="admin-workspace" tabindex="-1">
         {#if view==='graph' && error}<p role="alert">{error}</p>{/if}
       {#if view==='graph' && selected}<MemoryModal title="Detail memori" closeLabel="Tutup memori" large onclose={()=>selected=null}>{#snippet children()}{#if selected}<article class="panel note-detail" aria-label="Detail memori"><div class="section-head"><div><p class="note-caption">{kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p><h2>{selected.title}</h2></div></div><p class="hint">{statusLabel(selected.status)} · {date(selected.updated_at)} · Sumber: {selected.source}</p>{@render fullContentNotice(selected)}<pre class="note-body">{selected.content}</pre><button type="button" class="secondary" onclick={() => { view = 'notes'; startNote(selected!); }} disabled={busy}>Sunting di Memori</button></article>{/if}{/snippet}</MemoryModal>{/if}
-          {#key workspaceID}<KnowledgeGraph menu={oceanMenu} data={graph} projects={[]} loading={loading && view==='graph'} covered={view!=='graph'} projectLoading={false} scoped suspended={!!selected} onrefresh={()=>loadView()} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} />{/key}
+          {#key workspaceID}<KnowledgeGraph menu={oceanMenu} data={graph} projects={[]} loading={loading && view==='graph'} covered={view!=='graph'} projectLoading={false} scoped suspended={!!selected} onrefresh={()=>loadView()} onsearch={(query) => { void searchGraph(query); }} onopen={(id) => { void openGraphNote(id); }} onpreview={async id=>{const result=await api.request<Note | {note:Note}>(notePath(id,workspaceID));return ('note' in result?result.note:result).content;}} />{/key}
       {#if view!=='graph'}
       <OceanDialog title={viewTitle || 'Memori'} {busy} onclose={()=>{if(!editing || confirm('Tutup editor dan buang perubahan yang belum disimpan?'))switchView('graph');}}>
         {#snippet actions()}

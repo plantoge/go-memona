@@ -25,11 +25,14 @@ test('graph-first detail has exclusive content-first and standard safe-rendered 
 test('graph-first surface has compact controls and opens note content without an explorer', () => {
   const graph = source('lib/components/KnowledgeGraph.svelte');
   assert.match(graph,/onselect=\{open\}/);
-  assert.match(graph,/paused=\{paused \|\| suspended \|\| loading\}/);
+  assert.match(graph,/inactive=\{suspended\|\|covered\}/);
+  assert.match(graph,/\{#if selected\}\s*<aside class="inspector"/);
+  assert.match(graph,/onopen\(selected!\.id\)/);
+  assert.doesNotMatch(graph,/ocean-depths|<OceanCanvas/);
   for (const label of ['Perkecil','Perbesar','Reset tampilan graph']) assert.ok(graph.includes(`aria-label="${label}"`));
   assert.match(graph,/aria-pressed=\{paused\}/);
   assert.match(graph,/name=\{paused \? 'play' : 'pause'\}/);
-  assert.doesNotMatch(graph,/Penjelajah daftar|Kontrol kamera tanpa gesture|class="inspector"/);
+  assert.doesNotMatch(graph,/Penjelajah daftar/);
   assert.match(graph,/onkeydown=\{key\}/);
   const compiled = compile(graph,{filename:'KnowledgeGraph.svelte',generate:'client'});
   assert.equal(compiled.warnings.length,0);
