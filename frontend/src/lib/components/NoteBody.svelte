@@ -36,7 +36,7 @@
   .document-tools a { font-size: .8125rem; padding: 8px; }
   .document-source { max-height: 65dvh; overflow: auto; padding: 20px; margin: 0; background: var(--surface); color: var(--ink); border-radius: 16px; font: .875rem/1.75 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; tab-size: 2; }
   .document-source.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .document-viewer :global(.prose) { border: 0; padding: 0; max-width: 76ch; font-size: 1rem; line-height: 1.75; }
+  .document-viewer :global(.prose) { border: 0; padding: 0; width: 100%; max-width: 100%; font-size: 1rem; line-height: 1.75; }
   .document-viewer :global(.prose h1) { font-size: 1.65rem; }
   .document-viewer :global(.prose h2) { font-size: 1.3rem; margin-top: 2em; }
   .document-viewer :global(.prose h3) { font-size: 1.125rem; margin-top: 1.75em; }
