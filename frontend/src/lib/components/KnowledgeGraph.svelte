@@ -6,13 +6,13 @@
   import OceanCanvas from './OceanCanvas.svelte';
   import Icon from './Icon.svelte';
 
-  let { menu, onnotes, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen }: {
-    menu: Snippet; onnotes: () => void; data: GraphData; projects: string[]; loading: boolean; projectLoading: boolean; suspended?: boolean; scoped?: boolean;
+  let { menu, onrefresh, onnotes, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen }: {
+    menu: Snippet; onrefresh:()=>void; onnotes: () => void; data: GraphData; projects: string[]; loading: boolean; projectLoading: boolean; suspended?: boolean; scoped?: boolean;
     onsearch: (query: string, project: string, archived: boolean) => void; onopen: (id: string) => void;
   } = $props();
   const uid = $props.id();
-  let three = $state(false);
-  let graph = $state(false), expanded = $state(false);
+  let three = $state(true);
+  let expanded = $state(false);
   function enter(el:HTMLElement){
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const a=animate(el,{opacity:[0,1],y:[-8,0]},{duration:.24});
@@ -56,7 +56,7 @@
   async function toggleFilters() {
     searchOpen = false;
     filtersOpen = !filtersOpen;
-    if (filtersOpen) { await tick(); filterArea.querySelector<HTMLButtonElement>('.account button')?.focus(); }
+    if (filtersOpen) { await tick(); kindInput?.focus(); }
   }
   function closeFilters(restore = false) {
     filtersOpen = false;
@@ -100,8 +100,7 @@
   <header class="graph-header" use:enter>
     <h2 id={`${uid}-heading`}><Icon name="mark" /><span>memona</span></h2>
     <nav aria-label="Dunia Memona">
-      <button aria-pressed={!graph} onclick={()=>graph=false}>Ocean<span> View</span></button>
-      <button aria-pressed={graph} onclick={()=>graph=true}>Graph<span> View</span></button>
+      <button aria-current="page" title="Reset Ocean View" onclick={()=>canvas?.reset()}>Ocean<span> View</span></button>
       <button onclick={onnotes}>Memori</button>
     </nav>
     <form class="toolbar" role="search" aria-label="Cari dan filter graph" onsubmit={event => { event.preventDefault(); search(); }}>
@@ -130,15 +129,16 @@
         {/if}
       </div>
       <div class="filter-area" bind:this={filterArea} onfocusout={leaveFilters}>
-        <button type="button" class="tool-button filter-toggle" class:active={filterCount > 0} bind:this={filterButton} aria-label={`Pengaturan dan menu${filterCount ? `, ${filterCount} aktif` : ''}`} title="Pengaturan dan menu" aria-expanded={filtersOpen} aria-controls={`${uid}-filters`} onclick={toggleFilters}>
+        <button type="button" class="tool-button filter-toggle" class:active={filterCount > 0} bind:this={filterButton} aria-label={`Pengaturan visual${filterCount ? `, ${filterCount} aktif` : ''}`} title="Pengaturan visual" aria-expanded={filtersOpen} aria-controls={`${uid}-filters`} onclick={toggleFilters}>
           <Icon name="filter" />{#if filterCount}<span class="filter-dot" aria-hidden="true"></span>{/if}
         </button>
         {#if filtersOpen}
           <div class="filter-popover popover" use:enter id={`${uid}-filters`} role="group" aria-labelledby={`${uid}-filter-heading`}>
             <div class="popover-top"><h3 id={`${uid}-filter-heading`}>Pengaturan</h3><button type="button" class="tool-button" aria-label="Tutup filter" title="Tutup filter" onclick={() => closeFilters(true)}><Icon name="close" /></button></div>
-            <div class="account">{@render menu()}</div>
+
     <div class="graph-controls" role="group" aria-label="Kontrol graph">
       <button type="button" class="tool-button" aria-label={paused ? 'Lanjutkan graph' : 'Jeda graph'} title={paused ? 'Lanjutkan graph' : 'Jeda graph'} aria-pressed={paused} disabled={loading} onclick={() => paused = !paused}><Icon name={paused ? 'play' : 'pause'} /></button>
+      <button type="button" class="tool-button" aria-label="Muat ulang" title="Muat ulang" disabled={loading} onclick={onrefresh}><Icon name="refresh" /></button>
       <span class="control-divider" aria-hidden="true"></span>
       <button type="button" class="tool-button" aria-label="Perkecil" title="Perkecil" disabled={loading} onclick={() => canvas?.zoom(.8)}><Icon name="zoom-out" /></button>
       <button type="button" class="tool-button" aria-label="Perbesar" title="Perbesar" disabled={loading} onclick={() => canvas?.zoom(1.25)}><Icon name="zoom-in" /></button>
@@ -161,12 +161,13 @@
           </div>
         {/if}
       </div>
+      {@render menu()}
     </form>
   </header>
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
-      {#key three}<OceanCanvas bind:three bind:this={canvas} data={filtered} {graph} {labels} paused={paused || suspended || loading} onselect={open} />{/key}
+      {#if layout.nodes.length}{#key three}<OceanCanvas bind:three bind:this={canvas} data={filtered} graph={false} {labels} paused={paused || suspended || loading} onselect={open} />{/key}{/if}
       {#if !layout.nodes.length && !loading}<p class="empty" role="status">Belum ada memori yang cocok.</p>{/if}
     </div>
     {#if loading}<div class="loading-state" role="status"><span class="loading-dot"></span>Memuat graph…</div>{/if}
@@ -237,22 +238,26 @@
     .search-results { width:min(300px, calc(100vw - 44px)); max-width:100%; }.filter-popover { max-width:calc(100vw - 24px); }.filter-popover { max-height:calc(100dvh - 190px); }
   }
   :global(.admin-shell.ocean-home){display:block!important;padding:0!important;overflow:hidden;height:100dvh}
-  :global(.ocean-home .admin-bottom-nav),:global(.ocean-home .admin-topbar),:global(.ocean-home .admin-page-heading),:global(.ocean-home main>p:not([role=alert])){display:none!important}
+  :global(.ocean-home .admin-topbar),:global(.ocean-home .admin-page-heading),:global(.ocean-home main>p:not([role=alert])){display:none!important}
   :global(.ocean-home main.admin-workspace){padding:0!important;margin:0;min-height:0;height:100dvh;background:#03080d}
   :global(.ocean-home main>p[role=alert]){position:fixed;top:74px;left:5%;z-index:50;background:#421c25;color:white;padding:12px}
   .knowledge {position:fixed;inset:0;z-index:40;height:100dvh!important;isolation:isolate;--surface:#091f2a;--ink:#e6f1f4;--muted:#afc9d1;--line:#23414b;--accent:#76f5ff;color-scheme:dark;background:#03080d}
-  .knowledge .graph-frame {position:absolute;inset:0;height:100%!important;min-height:0!important;border:0;border-radius:0;background:radial-gradient(ellipse at 44% 44%,#0a5261 0%,transparent 36%),radial-gradient(ellipse at 75% 72%,#093642,transparent 42%),linear-gradient(164deg,#08222e,#03141e 55%,#02080e)}
-  .graph-frame:before{content:'';position:absolute;inset:0;background:repeating-conic-gradient(from 180deg at 28% -40%,transparent 0deg,#75ffef0a 4deg,transparent 8deg);mask-image:linear-gradient(black,transparent 84%)}
+  .knowledge .graph-frame {position:absolute;inset:0;height:100%!important;min-height:0!important;border:0;border-radius:0;
+    background:radial-gradient(ellipse 66% 74% at 39% -14%,#64cdcda6,transparent 86%),linear-gradient(180deg,#12677c 0%,#063449 29%,#031929 67%,#010a14 100%)}
+  .graph-frame:before,.graph-frame:after{content:'';position:absolute;inset:0;pointer-events:none}
+  .graph-frame:before{background:repeating-conic-gradient(from 162deg at 40% -48%,transparent 0deg,#80edea11 3deg,transparent 5deg,transparent 9deg,#abfff519 11deg,transparent 15deg);mask-image:linear-gradient(black,transparent 79%)}
+  .graph-frame:after{background:radial-gradient(ellipse 61% 38% at -14% 112%,#020b13 64%,transparent 65%),radial-gradient(ellipse 49% 46% at 109% 111%,#020b13 62%,transparent 63%),radial-gradient(ellipse 94% 30% at 55% 111%,#061827 48%,transparent 50%);opacity:.76;z-index:-1}
+  .graph-frame:before{z-index:-1}
   .knowledge .graph-header{position:relative;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:calc(9px + env(safe-area-inset-top)) clamp(12px,3vw,54px) 9px;background:#03121ca3;backdrop-filter:blur(16px);border-bottom:1px solid #aaffff14}
   .graph-header h2{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:1.25rem;letter-spacing:-.04em}
   h2 :global(svg){color:var(--accent);width:29px;height:29px}
-  nav{display:flex;gap:6px}nav button,.account :global(button){background:transparent;color:#bed5da;border:0;padding:0 16px;font-size:.9rem;min-height:44px;box-shadow:none;border-radius:12px;transition:background .18s,color .18s}
-  nav button[aria-pressed=true],nav button:hover,.account :global(button:hover){background:#42e8d41a;color:var(--accent)}
+  nav{display:flex;gap:6px}nav button{background:transparent;color:#bed5da;border:0;padding:0 16px;font-size:.9rem;min-height:44px;box-shadow:none;border-radius:12px;transition:background .18s,color .18s}
+  nav button[aria-current],nav button:hover{background:#42e8d41a;color:var(--accent)}
   .graph-header .toolbar{justify-self:end;width:auto;gap:2px;flex-wrap:nowrap}.toolbar .search-area{flex:none;width:44px}.toolbar .filter-toggle{background:transparent;border:0}
-  .knowledge .search-field,.knowledge .search-results{position:absolute;right:0;left:auto;top:54px;width:min(370px,calc(100vw - 86px));max-width:none;background:var(--surface);color:var(--ink)}.knowledge .search-results{top:106px}
+  .knowledge .search-field,.knowledge .search-results{position:absolute;right:0;left:auto;top:54px;width:min(370px,calc(100vw - 132px));max-width:none;background:var(--surface);color:var(--ink)}.knowledge .search-results{top:106px}
   .knowledge .popover{background:var(--surface)!important}.knowledge .cap-notice,.knowledge .loading-state{top:calc(78px + env(safe-area-inset-top))}
   .knowledge :is(input,select,.search-result,.reset-filters,h3,.check){color:var(--ink);background-color:var(--surface)}
-  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.knowledge .graph-controls{position:static;justify-content:space-around;margin:10px 0;box-shadow:none}.account{display:grid;gap:3px}.account :global(button){text-align:left;padding:0 8px}.counts,.project-field{display:flex;margin-bottom:12px}
+  .knowledge .filter-popover{max-height:calc(100dvh - 94px);width:310px;padding:14px}.knowledge .graph-controls{position:static;justify-content:space-around;margin:10px 0;box-shadow:none}.counts,.project-field{display:flex;margin-bottom:12px}
   .knowledge .empty{pointer-events:none;position:absolute;inset:auto 0 12%;color:var(--ink);text-align:center;background:none}
-  @media(max-width:680px){nav span,h2 span{display:none}.knowledge .graph-header{gap:0;padding-inline:7px;grid-template-columns:auto 1fr auto}nav{justify-content:center;gap:0}nav button{padding:0 7px;font-size:.8rem}.toolbar .search-area,.toolbar .tool-button{width:40px}.graph-header h2{width:28px}.knowledge .filter-popover{right:0}}
+  @media(max-width:680px){nav span,h2 span{display:none}.knowledge .graph-header{gap:0;padding-inline:7px;grid-template-columns:auto 1fr auto}nav{justify-content:center;gap:0}nav button{padding:0 7px;font-size:.8rem}.toolbar .search-area,.toolbar .tool-button{width:40px}.graph-header h2{width:28px}.knowledge .filter-popover{right:-40px}.knowledge :is(.search-field,.search-results){right:-86px;width:calc(100vw - 24px)}}
 </style>

@@ -14,7 +14,10 @@ export function oceanLayout({nodes,edges}:GraphData) {
     const spread=Math.sqrt(g/groups.size), scale=1/Math.sqrt(groups.size);
     members.forEach((id,j)=>{
       const r=Math.sqrt(j/members.length)*scale, a=j*tau+g;
-      positions.set([410*spread*Math.cos(g*tau)+385*r*Math.cos(a),245*spread*Math.sin(g*tau)+235*r*Math.sin(a),95*Math.sin(a*3)*r],3*id);
+      // Bend each project into a flowing band while retaining stable node order.
+      const x=410*spread*Math.cos(g*tau)+385*r*Math.cos(a);
+      const y=185*spread*Math.sin(g*tau)+162*r*Math.sin(a)+74*Math.sin(x*.009+g*.65);
+      positions.set([x,y,85*Math.sin(x*.012+g)+60*Math.sin(a*3)*r],3*id);
     });
   });
   const base=positions.slice(), degree=new Uint32Array(nodes.length);

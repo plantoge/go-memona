@@ -6,7 +6,7 @@ export function pixelRatio(width:number,height:number,limit=1400000){
   return Math.min(1,Math.sqrt(limit/Math.max(1,width*height)),3072/Math.max(1,width,height));
 }
 
-// Paint plankton only on resize. Animate the cached layer independently of the graph.
+// Redraw node traces only after a camera or selection change.
 export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:GraphData,open:(id:string)=>void){
   const sea=canvas.getContext('2d'),ctx=overlay.getContext('2d');
   if(!sea||!ctx)throw Error('Canvas unavailable');
@@ -14,10 +14,10 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
   const ids=new Map(nodes.map((n,i)=>[n.id,i]));
   const links=edges.map(e=>[ids.get(e.from)!,ids.get(e.to)!]);
   const points=nodes.map(()=>({x:0,y:0}));
-  const particles=oceanParticles(.1);
+  const particles=oceanParticles(data,positions,4200);
   let w=0,h=0,z=1,x=0,y=0,hover=-1,graph=false,labels=false,paused=false,frame=0;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const drift=canvas.animate([{transform:'scale(1.05) translate(-1%,0)'},{transform:'scale(1.05) translate(1%,-1%)'}],{duration:16000,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
+  const drift=canvas.animate([{transform:'translateY(-1px)'},{transform:'translateY(1px)'}],{duration:16000,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
   function playback(){if(paused||motion.matches||document.hidden)drift.pause();else drift.play();}
   function resize(){
     w=canvas.clientWidth;h=canvas.clientHeight;
@@ -25,19 +25,24 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
     const ratio=pixelRatio(w,h);
     for(const c of [canvas,overlay]){c.width=Math.floor(w*ratio);c.height=Math.floor(h*ratio);}
     sea!.setTransform(ratio,0,0,ratio,0,0);ctx!.setTransform(ratio,0,0,ratio,0,0);
-    const scale=Math.min(w/940,h/670),{xyz,rgb,sizes}=particles;
+    requestDraw();
+  }
+  function currents(scale:number){
+    if(!sea)return;
+    sea.clearRect(0,0,w,h);
+    const {xyz,rgb,sizes}=particles;
     for(let i=0;i<sizes.length;i++){
       const j=i*3,r=Math.max(1,sizes[i]*.65);
       sea!.fillStyle=rgb[j]>rgb[j+1]?'#ffce76':'#64faff';sea!.globalAlpha=rgb[j+1]*.74;
-      sea!.fillRect(w/2+xyz[j]*scale,h/2-xyz[j+1]*scale,r,r);
+      sea.fillRect(w/2+x+xyz[j]*scale,h/2+y-xyz[j+1]*scale,r,r);
     }
-    requestDraw();
   }
   function requestDraw(){if(!frame)frame=requestAnimationFrame(draw);}
   function draw(){
     frame=0;if(!ctx)return;
     ctx.clearRect(0,0,w,h);canvas.style.opacity=graph?'.23':'1';
     const s=z*Math.min(w/920,h/660);
+    currents(s);
     points.forEach((p,i)=>{p.x=w/2+x+positions[i*3]*s;p.y=h/2+y-positions[i*3+1]*s;});
     ctx.strokeStyle='#76f5ff';let count=0;
     for(const [a,b] of links){

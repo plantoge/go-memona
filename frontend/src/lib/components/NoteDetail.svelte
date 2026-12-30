@@ -285,4 +285,4 @@
   td pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
   .changed td { border-inline-start-width: 3px; }
   .change-label { font-size: .8rem; }
-dialog.ocean-reader{width:min(660px,94vw);max-height:78dvh;margin:auto;border-radius:20px}dialog.ocean-reader::backdrop{background:#020d1666;backdrop-filter:blur(2px)}</style>
+dialog.ocean-reader{width:min(70rem,calc(100vw - 24px));max-width:none;max-height:92dvh;min-height:min(65dvh,42rem);margin:auto;border-radius:20px}dialog.ocean-reader::backdrop{background:#020d1666;backdrop-filter:blur(2px)}</style>

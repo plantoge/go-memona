@@ -12,7 +12,8 @@ test('light mode caps canvas allocation on phones, desktops and 4K screens',()=>
     assert.ok(Math.floor(w*ratio)*Math.floor(h*ratio)<=1400000);
     assert.ok(Math.max(w,h)*ratio<=3072);
   }
-  assert.ok(oceanParticles(.1).sizes.length<5500);
+  const empty={nodes:[],edges:[],truncated:false};
+  assert.equal(oceanParticles(empty,oceanLayout(empty),4200).sizes.length,0);
 });
 
 test('synthetic ocean locations are stable and explicit links pull neighbors closer',()=>{
@@ -22,18 +23,25 @@ test('synthetic ocean locations are stable and explicit links pull neighbors clo
   assert.deepEqual(base,oceanLayout(data));
   assert.equal(base.length,3072);
   assert.ok(base.every(Number.isFinite));
-  const joined=oceanLayout({...data,edges:[{from:'0',to:'1',type:'related_to'}]});
+  const linked={...data,edges:[{from:'0',to:'1',type:'related_to' as const}]};
+  const joined=oceanLayout(linked);
+  const traces=oceanParticles(linked,joined,8200);
+  assert.deepEqual(traces.xyz.slice(0,3),Array.from(joined.slice(0,3)));
+  assert.ok(traces.sizes.length<=8200);
+  assert.ok(traces.xyz.every(Number.isFinite));
   const distance=(p:Float32Array)=>Math.hypot(p[0]-p[3],p[1]-p[4],p[2]-p[5]);
   assert.ok(distance(joined)<distance(base));
 });
 
 test('compact ocean reduces GPU attributes and retains thousands of particles',()=>{
+  const nodes=Array.from({length:500},(_,i)=>({id:String(i),project:'Demo',title:`Demo ${i}`,archived:false,revision:1,updated_at:'',kind:'hub',status:'verified'}));
+  const data={nodes,edges:[],truncated:false};
   const counts=[true,false].map(compact=>{
-    const field=oceanField(compact);
+    const field=oceanField(compact,data,oceanLayout(data));
     const {position,diameter,tint}=field.points.geometry.attributes;
     assert.equal(position.count,diameter.count);
     assert.equal(tint.count,position.count);
     field.dispose();return position.count;
   });
-  assert.ok(counts[0]>3000 && counts[0]<counts[1] && counts[1]<50000);
+  assert.ok(counts[0]>3000 && counts[0]<=3600 && counts[0]<counts[1] && counts[1]<=8200);
 });

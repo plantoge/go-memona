@@ -11,9 +11,9 @@
     const lost=()=>{if(!disposed)three=false;};
     const init=async()=>{
       try{
-        const create=useGPU?(await import('../ocean')).ocean:lightOcean;
+        const gpu=useGPU?await import('../ocean'):null;
         if(disposed)return;
-        current=create(canvas,overlay,snapshot,onselect);
+        current=gpu?gpu.ocean(canvas,overlay,snapshot,onselect,lost):lightOcean(canvas,overlay,snapshot,onselect);
         stage=current;
       }catch{if(!disposed){if(useGPU)lost();else failed=true;}}
     };

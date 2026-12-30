@@ -5,17 +5,18 @@ import type {GraphData} from './types';
 import {oceanField} from './ocean-field';
 import {oceanLayout} from './ocean-layout';
 
-export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:GraphData,open:(id:string)=>void){
-  const renderer=new T.WebGLRenderer({canvas,alpha:false,depth:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
-  renderer.setClearColor(0x061d28);
+export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:GraphData,open:(id:string)=>void,fallback:()=>void){
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,depth:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
+  renderer.setClearColor(0x000000,0);
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(46,1,1,6000);
   const controls=new OrbitControls(camera,canvas);
   controls.enableDamping=true; controls.dampingFactor=.105; controls.minDistance=65; controls.maxDistance=2300;
   controls.enableZoom=true; controls.zoomToCursor=true;
   const ctx=overlay.getContext('2d')!;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const field=oceanField(innerWidth<700); scene.add(field.points);
   const {nodes,edges}=data, base=oceanLayout(data), coords=base.slice();
+  const compact=innerWidth<700 || navigator.hardwareConcurrency<=4;
+  const field=oceanField(compact,data,base);scene.add(field.points);
   const ids=new Map(nodes.map((n,i)=>[n.id,i]));
   const links=edges.map(e=>({a:ids.get(e.from)!,b:ids.get(e.to)!,gold:e.type==='supersedes'}));
   const colors=nodes.map(n=>n.archived?'#6590ac':n.is_project_summary?'#ffda86':n.status==='active'?'#71ffb6':n.kind==='skill'?'#bf99ff':n.kind==='decision'?'#80baff':'#64faff');
@@ -29,7 +30,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     gl_PointSize=size*clamp(900./max(1.,-v.z),.8,1.6)*sqrt(weight);light=tint*weight;}`,
     fragmentShader:`varying vec3 light;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>=1.) discard;
     float ring=1.-smoothstep(.0,.05,abs(r-.36));
-    gl_FragColor=vec4(light*(.65*ring+exp(-4.*r)+1.4*exp(-60.*r*r))+vec3(.7*exp(-110.*r*r)),1.-smoothstep(.34,1.,r));}`});
+    gl_FragColor=vec4(light*(.65*ring+exp(-4.*r)+1.4*exp(-60.*r*r))+vec3(.7*exp(-110.*r*r)),1.-smoothstep(.03,.58,r));}`});
   scene.add(new T.Points(geo,mat));
   const screen=nodes.map(()=>new T.Vector3()), cells=new Map<number,number[]>();
   let w=0,h=0,home=1000,ratio=1,quality=1,time=0,last=0,frame=0,slow=0;
@@ -42,7 +43,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     const previous=home;
     home=Math.max(860,Math.min(2100,1180*h/w)); camera.aspect=w/h;camera.updateProjectionMatrix();
     if(Math.abs(controls.getDistance()-previous)<1)camera.position.sub(controls.target).multiplyScalar(home/previous).add(controls.target);
-    ratio=pixelRatio(w,h)*quality;
+    ratio=pixelRatio(w,h,compact?650000:1100000)*quality;
     renderer.setDrawingBufferSize(w,h,ratio);overlay.width=w*ratio;overlay.height=h*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
     field.uniforms.ratio.value=ratio;dirty=true;
   }
@@ -56,7 +57,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   function draw(){
     camera.updateMatrixWorld();cells.clear();ctx.clearRect(0,0,w,h);
     const zoom=home/controls.getDistance(),detail=graph?1:T.MathUtils.smoothstep(zoom,1.05,2.25);
-    field.uniforms.time.value=time;field.uniforms.strength.value=.94-.81*detail;
+    field.uniforms.time.value=time;field.uniforms.strength.value=selected>=0?.07:.78-.66*detail;
     mat.uniforms.size.value=ratio*(nodes.length>180?21:34)*(1+.28*detail);
     for(let i=0;i<nodes.length;i++){
       coords[i*3]=base[i*3]+4*Math.sin(time*.35+base[i*3]*.01);
@@ -73,7 +74,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
     for(const {a,b,gold} of links){
       const x=screen[a],y=screen[b],active=a===selected||b===selected||a===hover||b===hover;
       if(Math.abs(x.z)>1||Math.abs(y.z)>1)continue;
-      if(!active&&(selected>=0||(!detail&&!gold&&nodes[a].project===nodes[b].project)||++count>80+detail*760))continue;
+      if(!active&&(selected>=0||(!detail&&!gold&&nodes[a].project===nodes[b].project)||++count>48+detail*(compact?180:420)))continue;
       const u=(x.x+y.x)/2+(x.y-y.y)*.14,v=(x.y+y.y)/2+(y.x-x.x)*.14;
       ctx.globalAlpha=active?.91:.1+.29*detail;ctx.strokeStyle=ctx.fillStyle=gold?'#f4d58d':'#76f5ff';
       ctx.beginPath();ctx.moveTo(x.x,x.y);ctx.quadraticCurveTo(u,v,y.x,y.y);ctx.stroke();
@@ -95,10 +96,17 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   }
   function loop(now:number){
     frame=requestAnimationFrame(loop);if(document.hidden)return;
-    if(now-last<32&&!dirty&&!target&&!scroll)return;
+    if(now-last<(compact?40:32))return;
     const dt=Math.min(80,now-last);last=now;
     const moving=!paused&&!reduced.matches;
-    if(moving){time+=dt*.001;if(dt>54)slow++;else slow=Math.max(0,slow-1);if(slow>24&&quality>.7){quality=.7;resize();slow=0;}}
+    if(moving){
+      time+=dt*.001;
+      slow=dt>65?slow+1:Math.max(0,slow-1);
+      if(slow>30){
+        if(quality<=.7){fallback();return;}
+        quality=.7;resize();slow=0;
+      }
+    }
     const k=reduced.matches?1:1-Math.exp(-dt/105);
     if(target){
       const offset=camera.position.clone().sub(controls.target);controls.target.lerp(target,k);
@@ -111,7 +119,9 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
       ray.multiplyScalar((d-next)/ray.dot(camera.getWorldDirection(new T.Vector3())));
       camera.position.add(ray);controls.target.add(ray);controls.target.addScaledVector(camera.getWorldDirection(new T.Vector3()),next-d);dirty=true;
     }
-    if(controls.update()||dirty||moving){draw();dirty=false;}
+    if(controls.update()||dirty||(moving&&nodes.length>0)){
+      try{draw();dirty=false;}catch{fallback();}
+    }
   }
   function hit(e:PointerEvent){
     let best=e.pointerType==='touch'?24:15,index=-1;
@@ -125,7 +135,7 @@ export function ocean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,data:Gr
   },{...opts,capture:true,passive:false});
   canvas.addEventListener('pointerdown',e=>{target=null;scroll=0;down=e.isPrimary&&e.button===0?e:null;},opts);
   canvas.addEventListener('pointermove',e=>{hover=e.buttons?-1:hit(e);canvas.style.cursor=hover>=0?'pointer':'grab';dirty=true;
-    if(!reduced.matches&&!paused)field.uniforms.drift.value.set(10*e.offsetX/w,8*e.offsetY/h);
+    if(!reduced.matches&&!paused)field.uniforms.drift.value.set(2*e.offsetX/w-1,2*e.offsetY/h-1);
   },opts);
   canvas.addEventListener('pointerleave',()=>{hover=-1;dirty=true;},opts);
   canvas.addEventListener('pointerup',e=>{

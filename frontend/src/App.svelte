@@ -30,7 +30,7 @@
   import { date, type Note, type NoteDetail as Detail, type APIKey, type Activity, type View, type ConnectionInput } from './lib/types';
   import type { keyInput } from './lib/key-input';
   import { recentRevisions } from './lib/constellation';
-  import { slidingPill } from './lib/sliding-pill';
+  import OceanMenu from './lib/components/OceanMenu.svelte';
   import { observeScrollChrome } from './lib/scroll-chrome';
   import ThemeControls from './lib/components/ThemeControls.svelte';
   import PwaControls from './lib/components/PwaControls.svelte';
@@ -41,12 +41,10 @@
   let password = $state('');
   let authBusy = $state(false);
   let view = $state<View>('graph');
-  let menuOpen = $state(false);
   const mobileReader = window.matchMedia('(max-width: 640px)');
   let narrowReader = $state(mobileReader.matches);
   let reading = $state(false);
   const collectionView = $derived(view === 'notes' || view === 'skills');
-  let mobileMenuButton = $state<HTMLButtonElement>();
   let status = $state('Memeriksa sesi…');
   let error = $state('');
   let notes = $state<Note[]>([]);
@@ -89,7 +87,6 @@
   const titles: Record<View, string> = {
     notes: 'Semua memori', skills: 'Pustaka skill', keys: 'MCP Server', activity: 'Aktivitas', storage: 'Penyimpanan', graph: 'Knowledge Graph', projects: 'Proyek',
   };
-  const mobileViews = [{ name: 'notes', label: 'Memori' }, { name: 'graph', label: 'Ocean' }] as const;
   const otherViews = ['projects', 'keys', 'activity', 'storage'] as const;
   const api = createAPI(() => { signedOut(); status = 'Sesi berakhir. Silakan masuk kembali.'; });
   function showError(e: unknown) { if (!isStale(e)) error = errorMessage(e); }
@@ -99,7 +96,7 @@
     creating = false; contentSaving = false;
     registry = []; registrySaving = false; latestKeyID = '';
     keyNext = ''; keyCursors = []; keyCursor = '';
-    closeDetail(); menuOpen = false; detailSaving = false;
+    closeDetail(); detailSaving = false;
     session = 'out'; password = ''; token = ''; endpoint = '';
     notes = []; categories = []; keys = []; keyUsage = {}; activity = []; projects = []; storage = null;
     graph = EMPTY_GRAPH; graphFilters = { query: '', project: '', archived: false };
@@ -205,8 +202,7 @@
   async function switchView(next: View) {
     if (saving || registrySaving || contentSaving || detailSaving) { status = 'Tunggu sampai perubahan selesai sebelum berpindah menu.'; return; }
     if (next === view) {
-      if (menuOpen) closeMenu();
-      else if (collectionView && narrowReader && reading) await backToCollection();
+      if (collectionView && narrowReader && reading) await backToCollection();
       return;
     }
     if (token && next !== 'keys' && !window.confirm('Token baru akan ditutup. Sudah menyimpannya dengan aman?')) return;
@@ -214,7 +210,6 @@
     closeDetail(); creating = false;
     view = next; filters = { query: '', project: '', kind: '' };
     graphFilters = { query: '', project: '', archived: false };
-    menuOpen = false;
     const loaded = loadView();
     await tick(); main?.focus();
     main?.scrollIntoView({ block: 'start' });
@@ -401,34 +396,27 @@
     finally { registrySaving = false; }
   }
   onMount(() => {
-    const layout = window.matchMedia('(max-width: 850px)');
-    function updateLayout() { if (!layout.matches) menuOpen = false; }
     function updateReader() { narrowReader = mobileReader.matches; }
     const stopScroll = observeScrollChrome();
-    updateLayout();
-    layout.addEventListener('change', updateLayout);
     mobileReader.addEventListener('change', updateReader);
     void api.request<{ csrf: string }>('/api/session').then(signedIn).catch(e => {
       signedOut(); status = 'Silakan masuk untuk melanjutkan.';
       if (!(e instanceof APIError && e.status === 401)) showError(e);
     });
-    return () => { stopScroll(); layout.removeEventListener('change', updateLayout); mobileReader.removeEventListener('change', updateReader); api.reset(); };
+    return () => { stopScroll(); mobileReader.removeEventListener('change', updateReader); api.reset(); };
   });
-  function closeMenu() { menuOpen = false; mobileMenuButton?.focus(); }
-  async function toggleMenu() {
-    if (menuOpen) { closeMenu(); return; }
-    menuOpen = true;
-    await tick();
-    document.querySelector<HTMLButtonElement>('.admin-menu button')?.focus();
-  }
-  function closeMenuOnEscape(event: KeyboardEvent) {
-    if (event.key === 'Escape' && menuOpen && !detailOpen) closeMenu();
-  }
 </script>
 
-<svelte:window onkeydown={closeMenuOnEscape} />
 <a class="skip-link" href="#main">Lewati ke konten</a>
 <p class="sr-only" role="status" aria-live="polite">{status}</p>
+{#snippet oceanMenu()}
+  <OceanMenu>
+    {#each otherViews as name}
+      <button type="button" aria-current={view===name?'page':undefined} disabled={navLocked} onclick={()=>switchView(name)}><Icon name={name==='keys'?'key':name}/>{titles[name]}</button>
+    {/each}
+    <button type="button" disabled={authBusy||navLocked} onclick={logout}><Icon name="logout"/>Keluar</button>
+  </OceanMenu>
+{/snippet}
 {#snippet brandMark()}<span class="brand-mark" aria-hidden="true"><Icon name="mark" /></span>{/snippet}
 {#if session === 'out'}
   <div class="utility-controls"><PwaControls /><ThemeControls /></div>
@@ -448,16 +436,22 @@
 {:else if session === 'in'}
   <div class="admin-shell" class:ocean-home={view === 'graph'} class:with-roots={roots && view==='notes'}>
     {#if !(roots && view==='notes') && view!=='graph'}<ThreeSpace />{/if}
-    <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1" inert={menuOpen} bind:this={main!}>
-      <div class="admin-topbar">
-        <div class="brand admin-mobile-brand">{@render brandMark()} memona</div>
+    <main id="main" class="admin-workspace" class:graph-workspace={view === 'graph'} class:mobile-reading={collectionView && reading} tabindex="-1" bind:this={main!}>
+      {#if view!=='graph'}
+        <div class="admin-topbar">
+        <nav class="ocean-links" aria-label="Navigasi utama">
+          <button type="button" disabled={navLocked} onclick={()=>switchView('graph')}><Icon name="mark"/>Ocean<span> View</span></button>
+          <button type="button" disabled={navLocked} aria-current={view==='notes'?'page':undefined} onclick={()=>switchView('notes')}>Memori</button>
+        </nav>
         <div class="admin-top-actions">
           <PwaControls />
           <button type="button" class="admin-refresh" aria-label="Muat ulang data" title="Muat ulang data" disabled={loading || detailLoading || navLocked} onclick={refresh}><Icon name="refresh" /></button>
           <ThemeControls />
+          {@render oceanMenu()}
         </div>
       </div>
-      {#if !roots || view!=='notes'}
+      {/if}
+        {#if !roots || view!=='notes'}
       <header class="admin-page-heading" data-reveal="1">
         {#if view==='notes'}<button class="secondary" disabled={navLocked} onclick={toggleRoots}>Memory Roots</button>{/if}
         <div><h1>{titles[view]}</h1>
@@ -488,12 +482,8 @@
         {/key}
         {/if}
       {:else if view === 'graph'}
-        {#snippet oceanMenu()}
-          {#each otherViews as name}<button type="button" disabled={navLocked} onclick={()=>switchView(name)}>{titles[name]}</button>{/each}
-          <button type="button" onclick={refresh} disabled={loading || navLocked}>Muat ulang</button>
-          <button type="button" onclick={logout} disabled={authBusy || navLocked}>Keluar</button>
-        {/snippet}
-        <Graph menu={oceanMenu} onnotes={()=>switchView('notes')} data={graph} {projects} {loading} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
+
+        <Graph menu={oceanMenu} onrefresh={refresh} onnotes={()=>switchView('notes')} data={graph} {projects} {loading} {projectLoading} suspended={detailOpen} onsearch={searchGraph} onopen={readNote} />
       {:else if view === 'keys'}
         <Keys {keys} {keyUsage} {loading} {saving} {token} {endpoint} {error} {latestKeyID} projectOptions={projects} oncreate={createKey} onrevoke={revokeKey} ondismiss={() => { token = ''; status = 'Token ditutup dan tidak dapat ditampilkan kembali.'; }} onstatus={message => status = message} />
         <nav aria-label="Halaman kunci API" class="actions"><button type="button" class="secondary" disabled={loading || saving || !!token || !keyCursors.length} onclick={() => changeKeyPage(false)}>Sebelumnya</button><button type="button" class="secondary" disabled={loading || saving || !!token || !keyNext} onclick={() => changeKeyPage(true)}>Berikutnya</button></nav>
@@ -510,21 +500,6 @@
         </div></section>
       {/if}
     </main>
-    {#if menuOpen}
-      <button type="button" class="admin-menu-scrim" aria-label="Tutup menu navigasi" tabindex="-1" onclick={closeMenu}></button>
-    {/if}
-    <nav class="admin-bottom-nav slider" aria-label="Navigasi utama" use:slidingPill>
-      {#each mobileViews as item (item.name)}
-        <button type="button" aria-current={view === item.name ? 'page' : undefined} disabled={navLocked} onclick={() => switchView(item.name)}><Icon name={item.name} />{item.label}</button>
-      {/each}
-      <button type="button" aria-expanded={menuOpen} aria-controls="admin-menu" class:current={otherViews.some(item => item === view)} bind:this={mobileMenuButton!} onclick={toggleMenu}><Icon name={menuOpen ? 'close' : 'more'} />Lainnya</button>
-    </nav>
-    <nav id="admin-menu" class="admin-menu" aria-label="Navigasi lainnya" hidden={!menuOpen}>
-      {#each otherViews as name (name)}
-        <button type="button" aria-current={view === name ? 'page' : undefined} disabled={navLocked} onclick={() => switchView(name)}><Icon name={name === 'keys' ? 'key' : name} />{titles[name]}</button>
-      {/each}
-      <button type="button" disabled={authBusy || navLocked} onclick={logout}><Icon name="logout" />Keluar</button>
-    </nav>
   </div>
 {/if}
 {#if detailOpen && session === 'in'}<NoteDetail {detail} contentFirst={view === 'graph'} loading={detailLoading} saving={detailSaving || contentSaving} error={detailError} onclose={closeDetail} onchange={changeNote} onopen={readNote} onhistory={loadHistory} onrestoreskill={restoreSkillContent} onduplicates={checkDuplicates} onsaveconnections={saveConnections} onsavecontent={input => saveContent(input)} />{/if}
