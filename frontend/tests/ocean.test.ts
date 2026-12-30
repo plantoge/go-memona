@@ -2,10 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compile} from 'svelte/compiler';
-import {oceanLayout} from '../src/lib/ocean-layout.ts';
+import {oceanLayout,oceanDistance} from '../src/lib/ocean-layout.ts';
 import {oceanField} from '../src/lib/ocean-field.ts';
+import {oceanWater} from '../src/lib/ocean-water.ts';
 import {oceanParticles} from '../src/lib/ocean-particles.ts';
 import {pixelRatio} from '../src/lib/ocean-lite.ts';
+
+test('water stays behind the graph and releases all three GPU resources',()=>{
+  const water=oceanWater();
+  const {geometry,material,renderOrder,frustumCulled}=water.mesh;
+  assert.ok(renderOrder<0 && !frustumCulled && !material.depthWrite);
+  const tile=water.uniforms.tile.value;
+  assert.ok(tile.image.data.byteLength<=16384);
+  const disposed=new Set();
+  for(const resource of [geometry,material,tile]){
+    resource.addEventListener('dispose',()=>disposed.add(resource));
+  }
+  water.dispose();
+  assert.equal(disposed.size,3);
+});
 
 test('admin and workspace expose Memori only through the menu and keep Ocean mounted',()=>{
   const source=(path:string)=>readFileSync(new URL(`../src/${path}`,import.meta.url),'utf8');
@@ -36,6 +51,13 @@ test('synthetic ocean locations are stable and explicit links pull neighbors clo
   assert.deepEqual(base,oceanLayout(data));
   assert.equal(base.length,3072);
   assert.ok(base.every(Number.isFinite));
+  for(const aspect of [375/812,16/9,1]){
+    const distance=oceanDistance(base,aspect,46);
+    for(let i=0;i<base.length;i+=3){
+      const height=(distance-base[i+2])*Math.tan(23*Math.PI/180);
+      assert.ok(Math.abs(base[i])<height*aspect*.88 && Math.abs(base[i+1])<height*.72);
+    }
+  }
   const linked={...data,edges:[{from:'0',to:'1',type:'related_to' as const}]};
   const joined=oceanLayout(linked);
   const traces=oceanParticles(linked,joined,8200);

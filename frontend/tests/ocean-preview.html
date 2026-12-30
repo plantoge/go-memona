@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="id" data-ui="soft-neon" data-theme="dark">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pratinjau Ocean View — data sintetis</title>
+  <link rel="icon" href="/pwa/icon.svg">
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import {mount} from 'svelte';
+      import Preview from './OceanPreview.svelte';
+      import '../src/style.css';
+      import '../src/soft-neon.css';
+      import '../src/space.css';
+      import '../src/buttons.css';
+      mount(Preview,{target:document.querySelector('#app')});
+    </script>
+  </body>
+</html>

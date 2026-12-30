@@ -47,14 +47,14 @@ export function lightOcean(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,da
     ctx.strokeStyle='#76f5ff';let count=0;
     for(const [a,b] of links){
       const active=a===hover||b===hover;
-      if(!active&&(!graph&&z<1.35||++count>500))continue;
+      if(!active&&++count>(graph||z>=1.35?500:100))continue;
       const p=points[a],q=points[b];ctx.globalAlpha=active?.9:.25;
       ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.quadraticCurveTo((p.x+q.x)/2+(p.y-q.y)*.13,(p.y+q.y)/2,q.x,q.y);ctx.stroke();
     }
     ctx.globalAlpha=1;
     points.forEach(({x,y},i)=>{
       const n=nodes[i],r=i===hover?8:n.is_project_summary?6:4;
-      const c=n.archived?'#83a5c2':n.is_project_summary?'#ffce76':n.kind==='skill'?'#bf99ff':'#65faff';
+      const c=n.archived?'#83a5c2':n.is_project_summary?'#ffce76':n.kind==='skill'?'#91e1ff':'#65faff';
       ctx.fillStyle=c+'26';ctx.beginPath();ctx.arc(x,y,r*2,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r*.6,0,Math.PI*2);ctx.fill();
     });

@@ -1,5 +1,17 @@
 import type {GraphData} from './types.ts';
 
+// Keep breathing room around the projected bounds, including nearer nodes.
+export function oceanDistance(base:Float32Array,aspect:number,fov:number){
+  const slope=Math.tan(fov*Math.PI/360);
+  let distance=860;
+  for(let i=0;i<base.length;i+=3){
+    const width=(Math.abs(base[i])+10)/(.88*aspect);
+    const height=(Math.abs(base[i+1])+10)/.72;
+    distance=Math.max(distance,base[i+2]+Math.max(width,height)/slope);
+  }
+  return distance;
+}
+
 export function oceanLayout({nodes,edges}:GraphData) {
   const groups=new Map<string,number[]>();
   const ids=new Map(nodes.map((n,i)=>[n.id,i]));
@@ -26,6 +38,13 @@ export function oceanLayout({nodes,edges}:GraphData) {
   for(const [a,b] of pairs) for(let k=0;k<3;k++){
     const delta=(base[b*3+k]-base[a*3+k])*.13;
     positions[a*3+k]+=delta/degree[a]; positions[b*3+k]-=delta/degree[b];
+  }
+  for(let axis=0;axis<2;axis++){
+    let min=Infinity,max=-Infinity;
+    for(let i=axis;i<positions.length;i+=3){
+      min=Math.min(min,positions[i]);max=Math.max(max,positions[i]);
+    }
+    for(let i=axis;i<positions.length;i+=3)positions[i]-=(min+max)/2;
   }
   return positions;
 }
