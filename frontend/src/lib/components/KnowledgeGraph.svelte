@@ -3,7 +3,6 @@
   import { animate } from 'motion';
   import { kindLabels, type GraphData } from '../types';
   import HudScene from './HudScene.svelte';
-  import { oceanSpecies, oceanSpeciesInfo } from '../ocean-species';
   import Icon from './Icon.svelte';
 
   let { menu, covered=false, onrefresh, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen, onpreview }: {
@@ -20,7 +19,6 @@
   }
   let query = $state(''), project = $state(''), archived = $state(false);
   let kind = $state(''), relation = $state('all'), labels = $state(false), paused = $state(false);
-  let hideLinks = $state(false);
   let filtersOpen = $state(false), searchOpen = $state(false);
   let canvas = $state<HudScene>();
   let selectedID=$state(''), preview=$state(''), previewState=$state<'loading'|'error'|'ready'>('ready');
@@ -47,7 +45,7 @@
   const term = $derived(query.trim().toLocaleLowerCase());
   const matches = $derived((term ? filtered.nodes.filter(n => n.title.toLocaleLowerCase().includes(term)) : filtered.nodes).slice(0, 20));
   const suggestions = $derived(searchOpen);
-  const filterCount = $derived(Number(!!kind) + Number(relation !== 'all') + Number(labels) + Number(archived) + Number(hideLinks));
+  const filterCount = $derived(Number(!!kind) + Number(relation !== 'all') + Number(labels) + Number(archived));
   let retry=$state(0), submitted=$state('');
 
   $effect(()=>{
@@ -116,7 +114,7 @@
   }
   function resetFilters() {
     const reload = archived;
-    kind = ''; relation = 'all'; labels = false; archived = false; hideLinks = false;
+    kind = ''; relation = 'all'; labels = false; archived = false;
     if (reload) search();
   }
 </script>
@@ -172,7 +170,6 @@
             <label class="filter-field">Jenis catatan<select bind:this={kindInput} bind:value={kind}><option value="">Semua jenis</option>{#each Object.entries(kindLabels) as [value, label]}<option {value}>{label}</option>{/each}</select></label>
             <label class="filter-field">Hubungan<select bind:value={relation}><option value="all">Semua hubungan</option><option value="related_to">Terkait ke</option><option value="supersedes">Menggantikan</option></select></label>
             <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={labels}> <span>Selalu tampilkan label</span></label>
-            <label class="check pilihan"><input type="checkbox" class="cek" bind:checked={hideLinks}> <span>Sembunyikan garis relasi</span></label>
             {#if !scoped}<label class="check pilihan"><input type="checkbox" class="cek" checked={archived} onchange={event => { archived = event.currentTarget.checked; search(); }}> <span>Sertakan arsip</span></label>{/if}
             <button type="button" class="reset-filters" disabled={!filterCount} onclick={resetFilters}>Reset filter</button>
           </div>
@@ -195,7 +192,7 @@
 
   <div class="graph-frame" aria-busy={loading}>
     <div class="canvas-wrap">
-      {#if layout.nodes.length}<HudScene bind:this={canvas} data={filtered} selected={selected?.id ?? ''} {labels} {paused} {hideLinks} inactive={suspended||covered} onselect={open} />{/if}
+      {#if layout.nodes.length}<HudScene bind:this={canvas} data={filtered} selected={selected?.id ?? ''} {labels} {paused} inactive={suspended||covered} onselect={open} />{/if}
       <div class="map-title"><strong>Peta pengetahuan</strong>{#if data.truncated}<span>Maks. 500 node · Persempit pencarian untuk hasil lainnya</span>{/if}</div>
       {#if !layout.nodes.length && !loading}<p class="empty" role="status">Belum ada memori yang cocok.</p>{/if}
       {#if loading}<div class="loading-state" role="status">Memuat peta…</div>{/if}
@@ -204,7 +201,7 @@
       <aside class="inspector" bind:this={inspector} tabindex="-1" aria-label="Detail memori">
         <div class="inspector-head"><span>Detail memori</span><button type="button" class="tool-button" aria-label="Tutup detail memori" onclick={closeInspector}><Icon name="close" /></button></div>
         <h3>{selected.title}</h3>
-        <p class="meta">{selected.project} · {kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}<br>{oceanSpeciesInfo[oceanSpecies(selected)].name}{selected.is_project_summary?' · Ringkasan proyek':''}</p>
+        <p class="meta">{selected.project} · {kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}{selected.is_project_summary?' · Ringkasan proyek':''}</p>
         {#if onpreview}<div class="excerpt"><h4>Cuplikan Markdown</h4>
           {#if previewState==='loading'}<p role="status">Memuat catatan…</p>
           {:else if previewState==='error'}<p role="status">Cuplikan tidak dapat dimuat.</p><button type="button" onclick={()=>retry++}>Coba lagi</button>
@@ -290,7 +287,7 @@
   .knowledge :is(input,select,.search-result,.reset-filters,h3,.check){color:var(--ink);background-color:var(--surface)}
   .project-field{display:flex;margin-bottom:12px}
   .knowledge .graph-frame{display:flex;flex:1 1 0;min-height:0;height:auto;border:0;border-radius:0;margin-bottom:calc(61px + env(safe-area-inset-bottom))}
-  .knowledge .canvas-wrap{position:relative;flex:1 1 0;min-width:0;background:#061427 url('../ocean-depths.svg?no-inline') center / 100% 100% no-repeat}
+   .knowledge .canvas-wrap{position:relative;flex:1 1 0;min-width:0;background:radial-gradient(ellipse at 50% 42%,#0b3154 0%,#061a31 42%,#020a16 100%)}
   .map-title{position:absolute;top:20px;left:clamp(14px,3vw,38px);display:grid;gap:6px;pointer-events:none;color:var(--muted);font-size:.75rem}.map-title strong,.inspector-head span{font:600 .75rem monospace;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
   .empty{pointer-events:none}
   .inspector{flex:0 0 clamp(260px,27vw,380px);min-width:0;padding:16px 22px 24px;border-left:1px solid var(--line);background:var(--surface);overflow:auto;overflow-wrap:anywhere;color:var(--ink)}
