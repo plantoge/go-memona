@@ -5,7 +5,7 @@
 
   const nodes=Array.from({length:120},(_,i)=>({
     id:String(i),project:`Proyek ${i%5}`,title:`Memori ${i}`,archived:false,
-    revision:1,updated_at:'',kind:'hub',status:'verified',is_project_summary:i<5
+    revision:1,updated_at:'',kind:i>=5&&i%8===5?'skill':'hub',status:'verified',is_project_summary:i<5
   }));
   const data:GraphData={nodes,truncated:false,edges:nodes.slice(1).map((n,i)=>({
     from:n.id,to:String(i<4?0:(i+1)%5),type:'related_to'

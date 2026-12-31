@@ -3,6 +3,7 @@
   import { animate } from 'motion';
   import { kindLabels, type GraphData } from '../types';
   import HudScene from './HudScene.svelte';
+  import { oceanSpecies, oceanSpeciesInfo } from '../ocean-species';
   import Icon from './Icon.svelte';
 
   let { menu, covered=false, onrefresh, data, projects, loading, projectLoading, suspended = false, scoped = false, onsearch, onopen, onpreview }: {
@@ -203,7 +204,7 @@
       <aside class="inspector" bind:this={inspector} tabindex="-1" aria-label="Detail memori">
         <div class="inspector-head"><span>Detail memori</span><button type="button" class="tool-button" aria-label="Tutup detail memori" onclick={closeInspector}><Icon name="close" /></button></div>
         <h3>{selected.title}</h3>
-        <p class="meta">{selected.project} · {kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}</p>
+        <p class="meta">{selected.project} · {kindLabels[selected.kind] || selected.kind} · Revisi {selected.revision}<br>{oceanSpeciesInfo[oceanSpecies(selected)].name}{selected.is_project_summary?' · Ringkasan proyek':''}</p>
         {#if onpreview}<div class="excerpt"><h4>Cuplikan Markdown</h4>
           {#if previewState==='loading'}<p role="status">Memuat catatan…</p>
           {:else if previewState==='error'}<p role="status">Cuplikan tidak dapat dimuat.</p><button type="button" onclick={()=>retry++}>Coba lagi</button>

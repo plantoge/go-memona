@@ -2,6 +2,7 @@
   import { knowledgeLayout, knowledgeEdge } from '../knowledge-graph';
   import type { GraphData } from '../types';
   import { onMount, untrack } from 'svelte';
+  import { oceanSpecies, oceanSpeciesInfo } from '../ocean-species';
   let {data, selected, paused, inactive, labels, hideLinks, onselect}: {data:GraphData;selected:string;paused:boolean;inactive:boolean;labels:boolean;hideLinks:boolean;onselect:(id:string)=>void}=$props();
   let canvas:HTMLCanvasElement;
   let scene=$state.raw<ReturnType<typeof import('../hud-three').hudThree>>();
@@ -44,9 +45,25 @@
       {/each}
     {/if}
     {#each layout.nodes as n (n.id)}
-      <g transform={`translate(${n.x} ${n.y})`} role="button" tabindex="0" aria-label={n.title} aria-pressed={n.id===selected} onclick={()=>onselect(n.id)} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onselect(n.id);}}}>
+      {@const species=oceanSpecies(n)}
+      {@const active=n.id===selected}
+      {@const color=active?'#ffc783':oceanSpeciesInfo[species].color}
+      <g transform={`translate(${n.x} ${n.y})`} role="button" tabindex="0" aria-label={`${n.title} · ${oceanSpeciesInfo[species].name}`} aria-pressed={active} onclick={()=>onselect(n.id)} onkeydown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onselect(n.id);}}}>
         <circle r="23" fill="transparent"/>
-        <ellipse rx={n.id===selected?18:13} ry={n.id===selected?24:18} transform="rotate(24)" fill={`url(#${uid}-${n.id===selected?'selected':'plankton'})`}/>
+        <g aria-hidden="true" opacity={n.archived&&!active?.48:1}>
+          {#if species==='plankton'}
+            <ellipse rx={active?18:13} ry={active?24:18} transform="rotate(24)" fill={`url(#${uid}-${active?'selected':'plankton'})`}/>
+          {:else}
+            <g transform={active?'scale(.58) translate(-50 -50)':'scale(.46) translate(-50 -50)'}>
+              <path d={oceanSpeciesInfo[species].body} fill={color} fill-opacity={species==='jellyfish'?.38:.82} stroke={color} stroke-width="2"/>
+              {#if species==='jellyfish'}
+                <path d={oceanSpeciesInfo.jellyfish.detail} fill="none" stroke={color} stroke-width="3" stroke-linecap="round"/>
+              {:else}
+                {#each oceanSpeciesInfo.coral.tips as [x,y]}<circle cx={x} cy={y} r="2.3" fill="#f4fff8"/>{/each}
+              {/if}
+            </g>
+          {/if}
+        </g>
         <title>{n.title}</title>
         {#if labels||n.id===selected}<text y="29" text-anchor="middle" fill="#e7f5fa" font-size="15">{n.title.slice(0,40)}</text>{/if}
       </g>

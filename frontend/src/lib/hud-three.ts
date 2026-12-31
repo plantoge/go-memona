@@ -4,6 +4,8 @@ import type { knowledgeLayout } from './knowledge-graph';
 import {addDeepCurrent,currentPhase,MAX_CURRENT_DRIFT,organicMotion,sampleOrganic} from './organic-motion';
 import {planktonMaterial} from './plankton-material';
 import {oceanCurrent} from './ocean-current';
+import {oceanSpecies,oceanSpeciesInfo,type OceanSpecies} from './ocean-species';
+import {oceanSpeciesTexture,organismMaterial} from './ocean-species-material';
 
 export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fallback:()=>void){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
@@ -15,7 +17,18 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
   const graph=new T.Group(), connections=new T.Group(), current=oceanCurrent();
   scene.add(graph,connections,current);
   const shape=new T.PlaneGeometry(3.6,3.6);
-  const solid=planktonMaterial('#57eaca'),chosen=planktonMaterial('#ffc783');
+  const amber='#ffc783';
+  const coral=oceanSpeciesTexture('coral'),jellyfish=oceanSpeciesTexture('jellyfish');
+  const materials={
+    plankton:[planktonMaterial(oceanSpeciesInfo.plankton.color),planktonMaterial(amber)],
+    coral:[organismMaterial(coral,oceanSpeciesInfo.coral.color,1),organismMaterial(coral,amber,1)],
+    jellyfish:[organismMaterial(jellyfish,oceanSpeciesInfo.jellyfish.color,1),organismMaterial(jellyfish,amber,1)],
+  };
+  const archived={
+    plankton:planktonMaterial(oceanSpeciesInfo.plankton.color,.48),
+    coral:organismMaterial(coral,oceanSpeciesInfo.coral.color,.48),
+    jellyfish:organismMaterial(jellyfish,oceanSpeciesInfo.jellyfish.color,.48),
+  };
   const euler=new T.Euler();
   const pickSphere=new T.Sphere(),hitPoint=new T.Vector3();
   const edges=new T.LineBasicMaterial({color:'#519ab1',transparent:true,opacity:.52});
@@ -23,7 +36,7 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
   const supersedes=new T.LineBasicMaterial({color:'#cc985e',transparent:true,opacity:.65});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const ids=new Map<string,T.Mesh>();
-  const swimmers:{mesh:T.Mesh;anchor:T.Vector3;phase:number[];tilt:T.Quaternion;motion:ReturnType<typeof organicMotion>}[]=[];
+  const swimmers:{mesh:T.Mesh;species:OceanSpecies;archived:boolean;size:number;anchor:T.Vector3;phase:number[];tilt:T.Quaternion;motion:ReturnType<typeof organicMotion>}[]=[];
   const links:{line:T.Line;from:string;to:string;type:string;rest:Float32Array;a:T.Mesh;b:T.Mesh}[]=[];
   const home=new T.Vector3(0,45,1150), goal=new T.Vector3(), cameraStep=new T.Vector3(),ray=new T.Raycaster(),pointer=new T.Vector2();
   const pose=new Float32Array(6);
@@ -49,13 +62,16 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
   function load(data:ReturnType<typeof knowledgeLayout>){
     clear();
     for(const n of data.nodes){
-      const mesh=new T.Mesh(shape,solid);mesh.userData.id=n.id;mesh.position.set(n.x-600,400-n.y,n.is_project_summary?52:((n.x*17+n.y*13)%145)-72);
-      const size=n.is_project_summary?21:data.nodes.length>150?9:13;mesh.scale.setScalar(size);mesh.userData.size=size;
+      const species=oceanSpecies(n);
+      const mesh=new T.Mesh(shape,n.archived?archived[species]:materials[species][0]);
+      mesh.userData.id=n.id;mesh.position.set(n.x-600,400-n.y,n.is_project_summary?52:((n.x*17+n.y*13)%145)-72);
+      const size=species==='coral'?17:species==='jellyfish'?data.nodes.length>150?10:13:data.nodes.length>150?9:13;
+      mesh.scale.setScalar(size);
       graph.add(mesh);ids.set(n.id,mesh);
       if(labelItems.size<64||n.id===focusID)addLabel(n.id,n.title);
       mesh.userData.title=n.title;
       const anchor=mesh.position.clone();
-      swimmers.push({mesh,anchor,tilt:new T.Quaternion(),phase:currentPhase(anchor.x,anchor.y,anchor.z),motion:organicMotion(n.id,size)});
+      swimmers.push({mesh,species,archived:n.archived,size,anchor,tilt:new T.Quaternion(),phase:currentPhase(anchor.x,anchor.y,anchor.z),motion:organicMotion(n.id,size)});
     }
     for(const e of data.edges){
       const from=ids.get(e.from)!,to=ids.get(e.to)!,a=from.position,b=to.position;
@@ -78,7 +94,10 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
   function focus(id:string){
     const prev=focusID;focusID=id;
     if(prev!==id&&labelItems.size>64){labelItems.get(prev)?.remove();labelItems.delete(prev);}
-    for(const [key,mesh] of ids){mesh.material=key===id?chosen:solid;mesh.scale.setScalar(mesh.userData.size*(key===id?1.32:1));}
+    for(const {mesh,species,archived:isArchived} of swimmers){
+      mesh.material=mesh.userData.id===id?materials[species][1]:isArchived?archived[species]:materials[species][0];
+    }
+    scaleNodes(reduced.matches);
     for(const l of links)l.line.material=id&&l.from!==id&&l.to!==id?faint:l.type==='supersedes'?supersedes:edges;
     const mesh=ids.get(id);if(mesh&&!labelItems.has(id))addLabel(id,mesh.userData.title);
     travel=!!mesh;if(mesh)goal.copy((swimmers.find(n=>n.mesh===mesh))!.anchor);dirty=true;
@@ -96,7 +115,7 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
     let hit='',nearest=Infinity;
     for(const {mesh} of swimmers){
       pickSphere.center.copy(mesh.position);
-      pickSphere.radius=mesh.scale.x*1.05;
+      pickSphere.radius=Math.max(mesh.scale.x,mesh.scale.y)*1.18;
       if(!ray.ray.intersectSphere(pickSphere,hitPoint))continue;
       const distance=ray.ray.origin.distanceToSquared(hitPoint);
       if(distance<nearest){nearest=distance;hit=mesh.userData.id;}
@@ -111,13 +130,22 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
     else offset.phi+=(e.key==='ArrowUp'?1:-1)*Math.PI/12;
     camera.position.setFromSpherical(offset.makeSafe()).add(controls.target);controls.update();dirty=true;
   }
+  function scaleNodes(still:boolean){
+    for(const {mesh,species,size,motion} of swimmers){
+      const scale=size*(mesh.userData.id===focusID?1.32:1);
+      const pulse=!still&&species==='jellyfish'?Math.sin(time*1.35+motion.phase[0])*.085:0;
+      mesh.scale.set(scale*(1+pulse),scale*(1-pulse),scale);
+    }
+  }
   function moveNodes(still:boolean){
-    for(const {mesh,anchor,phase,tilt,motion} of swimmers){
+    scaleNodes(still);
+    for(const {mesh,species,anchor,phase,tilt,motion} of swimmers){
       if(still){mesh.position.copy(anchor);tilt.identity();continue;}
       sampleOrganic(motion,time,pose);
-      addDeepCurrent(phase,time,pose);
-      mesh.position.set(anchor.x+pose[0],anchor.y+pose[1],anchor.z+pose[2]);
-      tilt.setFromEuler(euler.set(pose[3],pose[4],pose[5]));
+      if(species!=='coral')addDeepCurrent(phase,time,pose);
+      const drift=species==='coral'?.16:1;
+      mesh.position.set(anchor.x+pose[0]*drift,anchor.y+pose[1]*drift,anchor.z+pose[2]*drift);
+      tilt.setFromEuler(euler.set(pose[3]*drift,pose[4]*drift,pose[5]*drift));
     }
     if(connections.visible)updateLinks();
   }
@@ -179,5 +207,5 @@ export function hudThree(canvas:HTMLCanvasElement, select:(id:string)=>void, fal
       dirty=false;}catch{fallback();}}
   }
   frame=requestAnimationFrame(loop);
-  return {load,focus,reset,key,setCurrentMode,labels(value:boolean){showLabels=value;dirty=true;},pause(p:boolean){paused=p;dirty=true;},suspend(value:boolean){if(value===suspended)return;suspended=value;labelLayer.hidden=value;if(value){cancelAnimationFrame(frame);frame=0;}else{last=0;dirty=true;frame=requestAnimationFrame(loop);}},zoom(f:number){const offset=camera.position.clone().sub(controls.target);offset.setLength(T.MathUtils.clamp(offset.length()/f,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(offset);dirty=true;},dispose(){cancelAnimationFrame(frame);events.abort();observer.disconnect();controls.dispose();clear();labelLayer.remove();shape.dispose();current.geometry.dispose();current.material.dispose();for(const m of [solid,chosen,edges,faint,supersedes])m.dispose();renderer.dispose();}};
+  return {load,focus,reset,key,setCurrentMode,labels(value:boolean){showLabels=value;dirty=true;},pause(p:boolean){paused=p;dirty=true;},suspend(value:boolean){if(value===suspended)return;suspended=value;labelLayer.hidden=value;if(value){cancelAnimationFrame(frame);frame=0;}else{last=0;dirty=true;frame=requestAnimationFrame(loop);}},zoom(f:number){const offset=camera.position.clone().sub(controls.target);offset.setLength(T.MathUtils.clamp(offset.length()/f,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(offset);dirty=true;},dispose(){cancelAnimationFrame(frame);events.abort();observer.disconnect();controls.dispose();clear();labelLayer.remove();shape.dispose();current.geometry.dispose();current.material.dispose();for(const m of [...Object.values(materials).flat(),...Object.values(archived),edges,faint,supersedes])m.dispose();coral.dispose();jellyfish.dispose();renderer.dispose();}};
 }
